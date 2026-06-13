@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spectrum Analyzer - RTL-SDR Advanced</title>
+    <script src="/frontend/socket.io.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Critical CSS — renders immediately before tailwind loads */
+        body { min-height: 100vh; overflow-x: hidden; margin: 0; color: #fff; background: linear-gradient(135deg, #111827, #581c87, #be185d); }
+        .glass-card { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        .glass-card-dark { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(17,24,39,0.4); border: 1px solid rgba(55,65,81,0.5); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        #spectrum-chart { height: 400px; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(17,24,39,0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #a855f7, #db2777); border-radius: 9999px; }
+        input[type="range"] { width: 100%; height: 0.5rem; background: #374151; border-radius: 0.5rem; appearance: none; cursor: pointer; }
+        input[type="range"]::-webkit-slider-thumb { width: 1rem; height: 1rem; background: linear-gradient(90deg, #a855f7, #db2777); border-radius: 9999px; cursor: pointer; }
+    </style>
+    <style>
+        .glass-card { @apply backdrop-blur-xl bg-white/10 border border-white/20 shadow-xl; }
+        .glass-card-dark { @apply backdrop-blur-xl bg-gray-900/40 border border-gray-700/50 shadow-xl; }
+        #spectrum-chart { height: 400px; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { @apply bg-gray-900/50 rounded-full; }
+        ::-webkit-scrollbar-thumb { @apply bg-gradient-to-b from-purple-500 to-pink-600 rounded-full; }
+        input[type="range"] {
+            @apply w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            @apply w-4 h-4 bg-gradient-to-r from-purple-500 to-pink-600 rounded-full cursor-pointer hover:scale-125 transition-transform;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-pink-900 text-white">
+    <!-- Background -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow" style="animation-delay: 1s;"></div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="relative z-10 container mx-auto px-4 py-4">
+        <!-- Header -->
+        <header class="mb-6">
+            <!-- Top row: back + title (left) | history + toggle (right) -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                    <a href="/" class="p-2 glass-card rounded-xl hover:scale-105 transition-transform">
+                        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                    </a>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                            📊 Spectrum Analyzer
+                        </h1>
+                        <p class="text-gray-400 text-xs sm:text-sm">Real-time FFT Analysis</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="/history" class="px-3 py-2 sm:px-4 sm:py-3 bg-yellow-500/20 text-yellow-400 rounded-xl text-xs sm:text-sm font-medium hover:bg-yellow-500/30 transition-colors whitespace-nowrap">
+                        🗄️ ประวัติ
+                    </a>
+                    <button id="toggle-scan" class="px-4 py-2 sm:px-6 sm:py-3 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl font-semibold hover:scale-105 transition-transform flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="scan-btn-text">Start</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Descriptions (full width, below top row) -->
+            <div class="mt-3">
+                <div class="hidden sm:block p-3 glass-card-dark rounded-xl max-w-2xl">
+                    <h3 class="text-purple-400 font-semibold mb-2 text-sm">📌 หน้านี้ทำอะไรได้บ้าง?</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs text-gray-300 leading-relaxed">
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">📈</span>
+                            <span><strong>กราฟ Real-time:</strong> ดูสเปกตรัมความถี่แบบ 20 FPS</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">🎛️</span>
+                            <span><strong>ปรับความถี่:</strong> เลื่อน Slider หรือกด Preset เพื่อเปลี่ยนความถี่</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">📊</span>
+                            <span><strong>วิเคราะห์สัญญาณ:</strong> ดู Peak Freq, Power, Noise Floor, SNR</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">⚡</span>
+                            <span><strong>Quick Modes:</strong> โหมดสำเร็จรูป ADS-B, NOAA, ISS, ISM</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sm:hidden mt-2 p-2 glass-card-dark rounded-xl">
+                    <p class="text-xs text-gray-400">📈 กราฟ 20 FPS • 🎛️ ปรับความถี่ • 📊 วิเคราะห์สัญญาณ • ⚡ Quick Modes</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Spectrum Display -->
+            <div class="lg:col-span-3 glass-card-dark p-6 rounded-2xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold">📈 Real-time Spectrum</h2>
+                    <div class="flex items-center gap-4 text-sm">
+                        <span class="text-gray-400">Center: <span id="center-freq" class="text-purple-400 font-mono">-- MHz</span></span>
+                        <span class="text-gray-400">SR: <span class="text-pink-400 font-mono">2.048 MS/s</span></span>
+                    </div>
+                </div>
+                <div class="relative">
+                    <canvas id="spectrum-chart"></canvas>
+                    <!-- Peak marker -->
+                    <div id="peak-marker" class="absolute top-0 w-0.5 bg-red-500 h-full hidden"></div>
+                </div>
+                <!-- Frequency scale -->
+                <div class="flex justify-between mt-2 text-xs text-gray-500 font-mono">
+                    <span id="freq-start">-- MHz</span>
+                    <span id="freq-center">-- MHz</span>
+                    <span id="freq-end">-- MHz</span>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="space-y-4">
+                <!-- Frequency Control -->
+                <div class="glass-card-dark p-6 rounded-2xl">
+                    <h3 class="text-sm font-semibold mb-4 text-gray-400">Center Frequency</h3>
+                    <div class="mb-4">
+                        <input type="number" id="freq-input" value="1090" step="1" min="24" max="1766"
+                               class="w-full bg-gray-800 border border-gray-600 rounded-lg px-4 py-3 text-center font-mono text-lg focus:border-purple-500 focus:outline-none">
+                        <div class="text-xs text-gray-500 text-center mt-1">MHz</div>
+                    </div>
+                    <input type="range" id="freq-slider" min="24" max="1766" value="1090" step="1"
+                           class="w-full mb-4">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button class="preset-btn px-3 py-2 bg-gray-700 hover:bg-purple-600 rounded-lg text-xs transition-colors" data-freq="1090">ADS-B</button>
+                        <button class="preset-btn px-3 py-2 bg-gray-700 hover:bg-green-600 rounded-lg text-xs transition-colors" data-freq="137">NOAA</button>
+                        <button class="preset-btn px-3 py-2 bg-gray-700 hover:bg-red-600 rounded-lg text-xs transition-colors" data-freq="145">ISS</button>
+                        <button class="preset-btn px-3 py-2 bg-gray-700 hover:bg-blue-600 rounded-lg text-xs transition-colors" data-freq="433">ISM</button>
+                    </div>
+                </div>
+
+                <!-- Quick Modes -->
+                <div class="glass-card-dark p-6 rounded-2xl">
+                    <h3 class="text-sm font-semibold mb-4 text-gray-400">Quick Modes</h3>
+                    <div class="space-y-3">
+                        <button class="w-full p-3 bg-gray-700/50 hover:bg-blue-500/30 rounded-lg text-left text-sm transition-colors flex items-center gap-3">
+                            <span class="text-xl">✈️</span>
+                            <div>
+                                <div class="font-medium">ADS-B</div>
+                                <div class="text-xs text-gray-500">1090 MHz</div>
+                            </div>
+                        </button>
+                        <button class="w-full p-3 bg-gray-700/50 hover:bg-green-500/30 rounded-lg text-left text-sm transition-colors flex items-center gap-3">
+                            <span class="text-xl">🌤️</span>
+                            <div>
+                                <div class="font-medium">NOAA</div>
+                                <div class="text-xs text-gray-500">137 MHz</div>
+                            </div>
+                        </button>
+                        <button class="w-full p-3 bg-gray-700/50 hover:bg-red-500/30 rounded-lg text-left text-sm transition-colors flex items-center gap-3">
+                            <span class="text-xl">🛰️</span>
+                            <div>
+                                <div class="font-medium">ISS</div>
+                                <div class="text-xs text-gray-500">145.8 MHz</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Signal Info -->
+        <div class="glass-card-dark p-6 rounded-2xl mt-6">
+            <h2 class="text-lg font-semibold mb-4">📊 Signal Analysis</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="p-4 bg-gray-800/50 rounded-xl">
+                    <div class="text-sm text-gray-400 mb-1">Peak Frequency</div>
+                    <div id="peak-freq" class="text-xl font-mono text-purple-400">-- MHz</div>
+                </div>
+                <div class="p-4 bg-gray-800/50 rounded-xl">
+                    <div class="text-sm text-gray-400 mb-1">Peak Power</div>
+                    <div id="peak-power" class="text-xl font-mono text-pink-400">-- dB</div>
+                </div>
+                <div class="p-4 bg-gray-800/50 rounded-xl">
+                    <div class="text-sm text-gray-400 mb-1">Noise Floor</div>
+                    <div id="noise-floor" class="text-xl font-mono text-gray-400">-- dB</div>
+                </div>
+                <div class="p-4 bg-gray-800/50 rounded-xl">
+                    <div class="text-sm text-gray-400 mb-1">SNR</div>
+                    <div id="snr" class="text-xl font-mono text-green-400">-- dB</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load chart.js before the code that depends on Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        const socket = io(window.location.origin, { transports: ['polling'] });
+        let isScanning = false;
+        let spectrumChart = null;
+        let fftData = new Array(512).fill(0);
+
+        // Initialize Chart
+        function initChart() {
+            const ctx = document.getElementById('spectrum-chart').getContext('2d');
+            spectrumChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 512}, (_, i) => i),
+                    datasets: [{
+                        label: 'Signal Strength',
+                        data: fftData,
+                        borderColor: 'rgb(168, 85, 247)',
+                        backgroundColor: 'rgba(168, 85, 247, 0.2)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            ticks: { color: 'rgba(255,255,255,0.5)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update spectrum
+        function updateSpectrum(data) {
+            fftData = data;
+            if (spectrumChart) {
+                spectrumChart.data.datasets[0].data = data;
+                spectrumChart.update('none');
+
+                // Calculate peak
+                const maxVal = Math.max(...data);
+                const peakIdx = data.indexOf(maxVal);
+                const centerFreq = parseInt(document.getElementById('freq-input').value);
+                const sampleRate = 2.048;
+                const freqPerBin = sampleRate / 512;
+                const peakFreq = centerFreq + (peakIdx - 256) * freqPerBin;
+
+                // Update display
+                document.getElementById('peak-freq').textContent = peakFreq.toFixed(3) + ' MHz';
+                document.getElementById('peak-power').textContent = maxVal.toFixed(1) + ' dB';
+                document.getElementById('noise-floor').textContent = (Math.min(...data)).toFixed(1) + ' dB';
+                document.getElementById('snr').textContent = (maxVal - Math.min(...data)).toFixed(1) + ' dB';
+            }
+        }
+
+        // Socket events
+        socket.on('connect', () => {
+            console.log('Connected');
+        });
+
+        socket.on('spectrum_data', (data) => {
+            updateSpectrum(data.fft);
+        });
+
+        // Toggle scan
+        document.getElementById('toggle-scan').addEventListener('click', () => {
+            const freq = parseFloat(document.getElementById('freq-input').value) * 1000000;
+            if (isScanning) {
+                socket.emit('stop_spectrum');
+                document.getElementById('scan-btn-text').textContent = 'Start';
+            } else {
+                socket.emit('start_spectrum', { freq });
+                document.getElementById('scan-btn-text').textContent = 'Stop';
+            }
+            isScanning = !isScanning;
+        });
+
+        // Frequency controls
+        function updateFrequency() {
+            const freq = parseFloat(document.getElementById('freq-input').value);
+            document.getElementById('center-freq').textContent = freq + ' MHz';
+            document.getElementById('freq-center').textContent = freq.toFixed(3) + ' MHz';
+            document.getElementById('freq-start').textContent = (freq - 1.024).toFixed(3) + ' MHz';
+            document.getElementById('freq-end').textContent = (freq + 1.024).toFixed(3) + ' MHz';
+        }
+
+        document.getElementById('freq-input').addEventListener('change', updateFrequency);
+        document.getElementById('freq-slider').addEventListener('input', (e) => {
+            document.getElementById('freq-input').value = e.target.value;
+            updateFrequency();
+        });
+
+        // Preset buttons
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const freq = parseFloat(btn.dataset.freq);
+                document.getElementById('freq-input').value = freq;
+                document.getElementById('freq-slider').value = freq;
+                updateFrequency();
+            });
+        });
+
+        // Initialize
+        initChart();
+        updateFrequency();
+
+    </script>
+    <!-- Tailwind loads last — just for styles, no execution dependency -->
+    <script src="/frontend/tailwind.min.js"></script>
+</body>
+</html>

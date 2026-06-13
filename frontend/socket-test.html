@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head><title>Socket.IO Test</title></head>
+<body style="font-family: monospace; padding: 20px; background: #111; color: #0f0;">
+<h1>Socket.IO Connection Test</h1>
+<div id="status" style="padding: 12px; background: #222; border-radius: 8px; margin: 10px 0;">Initializing...</div>
+<div id="events" style="margin-top: 16px;"></div>
+
+<script src="/frontend/socket.io.min.js"></script>
+<script>
+const statusEl = document.getElementById('status');
+const eventsEl = document.getElementById('events');
+
+function log(msg, color) {
+    const el = document.createElement('div');
+    el.style.color = color || '#0f0';
+    el.style.padding = '4px 0';
+    el.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+    eventsEl.appendChild(el);
+}
+
+log('Creating socket connection...', '#ff0');
+
+try {
+    const socket = io(window.location.origin, { transports: ['polling'] });
+
+    socket.on('connect', () => {
+        statusEl.textContent = '✅ CONNECTED';
+        statusEl.style.background = '#060';
+        statusEl.style.color = '#0f0';
+        log('Socket connected! ID: ' + socket.id, '#0f0');
+    });
+
+    socket.on('connect_error', (err) => {
+        statusEl.textContent = '❌ CONNECTION ERROR: ' + err.message;
+        statusEl.style.background = '#600';
+        statusEl.style.color = '#f00';
+        log('Error: ' + JSON.stringify(err), '#f00');
+    });
+
+    socket.on('disconnect', (reason) => {
+        statusEl.textContent = '⚠️ DISCONNECTED: ' + reason;
+        statusEl.style.background = '#660';
+        log('Disconnected: ' + reason, '#ff0');
+    });
+
+    socket.on('device_info', (data) => {
+        log('Received device_info: found=' + data.device_found + ', tuner=' + data.tuner, '#0ff');
+    });
+
+    socket.on('system_state', (data) => {
+        log('Received system_state: ads_b=' + (data.ads_b?.running ? 'ON' : 'OFF') + ', spectrum=' + (data.spectrum?.running ? 'ON' : 'OFF'), '#0ff');
+    });
+
+    // Timeout check
+    setTimeout(() => {
+        if (!socket.connected) {
+            log('⚠️ Still not connected after 5 seconds...', '#f00');
+            log('Trying direct fetch to /socket.io...', '#ff0');
+            fetch('/socket.io/?EIO=4&transport=polling')
+                .then(r => r.text())
+                .then(t => log('Direct fetch OK: ' + t.substring(0, 100), '#0f0'))
+                .catch(e => log('Direct fetch FAILED: ' + e.message, '#f00'));
+        }
+    }, 5000);
+} catch (e) {
+    statusEl.textContent = '❌ JAVASCRIPT ERROR: ' + e.message;
+    log('Exception: ' + e.toString(), '#f00');
+}
+
+log('Page loaded', '#888');
+</script>
+</body>
+</html>

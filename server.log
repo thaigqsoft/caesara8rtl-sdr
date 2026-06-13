@@ -1,0 +1,90 @@
+Werkzeug appears to be used in a production deployment. Consider switching to a production web server instead.
+✅ Database initialized: /Users/yim/rtl-sdr-advanced/data/rtlsdr.db
+✅ SQLite Database initialized
+🛰️  ==================================================
+🛰️   RTL-SDR Advanced - Aircraft & Satellite Tracking
+🛰️   พัฒนาโดย แพรวา (Praewa) - AI Assistant
+🛰️  ==================================================
+
+🔍 Detecting RTL-SDR device...
+✅ Device: Realtek RTL2838UHIDIR
+📻 Tuner: Fitipower FC0013
+
+🌐 Starting web server...
+==================================================
+📍 Local:   http://localhost:8080
+📡 LAN:     http://192.168.76.166:8080
+==================================================
+
+📊 Pages:
+   Dashboard:  http://localhost:8080/
+   ADS-B:      http://localhost:8080/ads-b
+   NOAA:       http://localhost:8080/noaa
+   ISS:        http://localhost:8080/iss
+   Spectrum:   http://localhost:8080/spectrum
+
+🗄️  Database APIs:
+   Stats:      http://localhost:8080/api/db/stats
+   Logs:       http://localhost:8080/api/db/logs
+   Aircraft:   http://localhost:8080/api/aircraft/history
+   NOAA:       http://localhost:8080/api/noaa/captures
+   ISS:        http://localhost:8080/api/iss/history
+   Spectrum:   http://localhost:8080/api/spectrum/history
+
+🌐 เข้าถึงจากวง LAN ไดที้ี่: http://192.168.76.166:8080
+
+ * Serving Flask app 'app'
+ * Debug mode: off
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://192.168.76.166:8080
+[33mPress CTRL+C to quit[0m
+127.0.0.1 - - [13/Jun/2026 03:00:27] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [13/Jun/2026 03:00:29] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [13/Jun/2026 03:00:29] "GET /ads-b HTTP/1.1" 200 -
+127.0.0.1 - - [13/Jun/2026 03:00:29] "GET /noaa HTTP/1.1" 200 -
+127.0.0.1 - - [13/Jun/2026 03:00:29] "GET /iss HTTP/1.1" 200 -
+127.0.0.1 - - [13/Jun/2026 03:00:29] "GET /spectrum HTTP/1.1" 200 -
+127.0.0.1 - - [13/Jun/2026 03:00:29] "GET /history HTTP/1.1" 200 -
+Invalid session ID3VNXe1O4dmFsPjAAAi (further occurrences of this error will be logged with level INFO)
+192.168.76.240 - - [13/Jun/2026 03:00:35] "[31m[1mGET /socket.io/?EIO=4&transport=polling&t=PwzR0nw&sid=ID3VNXe1O4dmFsPjAAAi HTTP/1.1[0m" 400 -
+192.168.76.240 - - [13/Jun/2026 03:00:35] "[31m[1mPOST /socket.io/?EIO=4&transport=polling&t=PwzR0qW&sid=ID3VNXe1O4dmFsPjAAAi HTTP/1.1[0m" 400 -
+192.168.76.240 - - [13/Jun/2026 03:00:36] "GET /socket.io/?EIO=4&transport=polling&t=PwzR0zl HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:36] "POST /socket.io/?EIO=4&transport=polling&t=PwzR0__&sid=68i43h3uGUJGH6pkAAAA HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "GET /iss HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "GET /socket.io/?EIO=4&transport=polling&t=PwzR1FN HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "GET /api/iss/status HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "GET /api/iss/passes HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "GET /socket.io/?EIO=4&transport=polling&t=PwzR1Hh.0&sid=dvg9Oha8NRxICOcYAAAC HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "GET /socket.io/?EIO=4&transport=polling&t=PwzR100&sid=68i43h3uGUJGH6pkAAAA HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "POST /socket.io/?EIO=4&transport=polling&t=PwzR1Hh&sid=dvg9Oha8NRxICOcYAAAC HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:37] "GET /socket.io/?EIO=4&transport=polling&t=PwzR1KK&sid=dvg9Oha8NRxICOcYAAAC HTTP/1.1" 200 -
+127.0.0.1 - - [13/Jun/2026 03:00:48] "GET / HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:51] "GET /api/noaa/passes HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:51] "GET /socket.io/?EIO=4&transport=polling&t=PwzR4d8 HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:51] "GET /api/iss/status HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:51] "GET /socket.io/?EIO=4&transport=polling&t=PwzR4gI&sid=j1lhi1ce9OumEcvSAAAE HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:51] "POST /socket.io/?EIO=4&transport=polling&t=PwzR4gH&sid=j1lhi1ce9OumEcvSAAAE HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:51] "GET /socket.io/?EIO=4&transport=polling&t=PwzR4jY&sid=j1lhi1ce9OumEcvSAAAE HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:58] "GET /spectrum HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:59] "GET /socket.io/?EIO=4&transport=polling&t=PwzR6cU HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:00:59] "GET /socket.io/?EIO=4&transport=polling&t=PwzR6f1&sid=REpZfO9_RWfG7IXyAAAG HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:01:00] "POST /socket.io/?EIO=4&transport=polling&t=PwzR6f0&sid=REpZfO9_RWfG7IXyAAAG HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:01:00] "GET /socket.io/?EIO=4&transport=polling&t=PwzR6hX&sid=REpZfO9_RWfG7IXyAAAG HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:02] "[31m[1mPOST /socket.io/?EIO=4&transport=polling&t=PwzR7O4&sid=z_dcMvtDlucFji3PAAAC HTTP/1.1[0m" 400 -
+192.168.76.166 - - [13/Jun/2026 03:01:02] "[31m[1mPOST /socket.io/?EIO=4&transport=polling&t=PwzR7Oe&sid=L4R_w2SsSkk8VIs7AAAA HTTP/1.1[0m" 400 -
+192.168.76.240 - - [13/Jun/2026 03:01:02] "GET /socket.io/?EIO=4&transport=polling&t=PwzR1OM&sid=dvg9Oha8NRxICOcYAAAC HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:03] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7dg HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:03] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7eA&sid=a2oqku51u1tjRTjLAAAI HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:03] "POST /socket.io/?EIO=4&transport=polling&t=PwzR7e9&sid=a2oqku51u1tjRTjLAAAI HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:03] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7eH&sid=a2oqku51u1tjRTjLAAAI HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:04] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7tP HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:04] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7tc&sid=VRQUi5qboWnZ4JwzAAAK HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:04] "POST /socket.io/?EIO=4&transport=polling&t=PwzR7ta&sid=VRQUi5qboWnZ4JwzAAAK HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:04] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7tr&sid=VRQUi5qboWnZ4JwzAAAK HTTP/1.1" 200 -
+192.168.76.240 - - [13/Jun/2026 03:01:16] "GET /socket.io/?EIO=4&transport=polling&t=PwzR4q3&sid=j1lhi1ce9OumEcvSAAAE HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:28] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7k8&sid=a2oqku51u1tjRTjLAAAI HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:28] "POST /socket.io/?EIO=4&transport=polling&t=PwzRDmt&sid=a2oqku51u1tjRTjLAAAI HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:29] "GET /socket.io/?EIO=4&transport=polling&t=PwzR7zu&sid=VRQUi5qboWnZ4JwzAAAK HTTP/1.1" 200 -
+192.168.76.166 - - [13/Jun/2026 03:01:29] "POST /socket.io/?EIO=4&transport=polling&t=PwzRD-a&sid=VRQUi5qboWnZ4JwzAAAK HTTP/1.1" 200 -

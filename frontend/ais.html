@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIS Ship Tracking - RTL-SDR Advanced</title>
+    <script src="/frontend/tailwind.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body class="bg-gray-900 text-white">
+    <div class="min-h-screen p-4">
+        <!-- Header -->
+        <div class="max-w-7xl mx-auto mb-4">
+            <div class="flex items-center justify-between bg-gray-800 rounded-lg p-4">
+                <div>
+                    <h1 class="text-2xl font-bold">🚢 AIS Ship Tracking</h1>
+                    <p class="text-gray-400 text-sm">ตืดตามเรือแบบเรียลไทม์จากสั ญญาณ AIS (162 MHz)</p>
+                </div>
+                <div class="text-right">
+                    <div id="shipCount" class="text-3xl font-bold text-blue-400">0</div>
+                    <div class="text-gray-400 text-sm">เรือทังหมด</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map -->
+        <div class="max-w-7xl mx-auto mb-4">
+            <div class="bg-gray-800 rounded-lg p-4">
+                <div id="map" class="h-[600px] rounded-lg"></div>
+            </div>
+        </div>
+
+        <!-- Ship List -->
+        <div class="max-w-7xl mx-auto">
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h2 class="text-xl font-bold mb-4">📋 รายช่ือเรือ</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-700">
+                            <tr>
+                                <th class="p-3 text-left">ชือเรือ</th>
+                                <th class="p-3 text-left">ประเภท</th>
+                                <th class="p-3 text-left">ธง</th>
+                                <th class="p-3 text-right">ความเร็ว</th>
+                                <th class="p-3 text-right">ทิสทาง</th>
+                                <th class="p-3 text-left">ปลายทาง</th>
+                                <th class="p-3 text-right">ระยะทาง</th>
+                            </tr>
+                        </thead>
+                        <tbody id="shipTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="max-w-7xl mx-auto mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h3 class="text-lg font-bold mb-2">📊 แยกตามประเภท</h3>
+                <div id="byType" class="space-y-2 text-sm"></div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h3 class="text-lg font-bold mb-2">🚩 แยกตามธง</h3>
+                <div id="byFlag" class="space-y-2 text-sm"></div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h3 class="text-lg font-bold mb-2">⚡ สถิติ</h3>
+                <div id="stats" class="space-y-2 text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let map;
+        let shipMarkers = {};
+        let shipsData = [];
+
+        // Ship type colors
+        const shipColors = {
+            'Cargo': '#FF6B6B',
+            'Tanker': '#4ECDC4',
+            'Passenger': '#45B7D1',
+            'Container': '#FFA07A',
+            'Fishing': '#98D8C8',
+            'Tug': '#F7DC6F',
+            'Military': '#BB8FCE',
+            'Pleasure': '#82E0AA'
+        };
+
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([13.0, 100.8], 8);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        // Create ship icon
+        function createShipIcon(ship) {
+            const color = shipColors[ship.type] || '#FFFFFF';
+            const heading = ship.heading || 0;
+            
+            return L.divIcon({
+                className: 'ship-icon',
+                html: `<div style="
+                    background-color: ${color};
+                    width: 20px;
+                    height: 20px;
+                    clip-path: polygon(50% 0%, 0% 100%, 50% 80%, 100% 100%);
+                    transform: rotate(${heading}deg);
+                    border: 2px solid white;
+                "></div>`,
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+        }
+
+        // Update ship markers
+        function updateShips(ships) {
+            shipsData = ships;
+            document.getElementById('shipCount').textContent = ships.length;
+
+            ships.forEach(ship => {
+                const mmsi = ship.mmsi;
+                
+                // Update or create marker
+                if (shipMarkers[mmsi]) {
+                    shipMarkers[mmsi].setLatLng([ship.lat, ship.lon]);
+                    shipMarkers[mmsi].setIcon(createShipIcon(ship));
+                } else {
+                    const marker = L.marker([ship.lat, ship.lon], {
+                        icon: createShipIcon(ship)
+                    }).addTo(map);
+                    
+                    marker.bindPopup(`
+                        <div style="color: #333;">
+                            <h3 style="font-weight: bold; margin-bottom: 5px;">${ship.name}</h3>
+                            <p><strong>MMSI:</strong> ${mmsi}</p>
+                            <p><strong>ประเภท:</strong> ${ship.type_th}</p>
+                            <p><strong>ความเร็ว:</strong> ${ship.speed} นอต</p>
+                            <p><strong>ทิศทาง:</strong> ${ship.course}°</p>
+                            <p><strong>ปลายทาง:</strong> ${ship.destination_name}</p>
+                            <p><strong>ระยะทาง:</strong> ${ship.distance_to_port} กม.</p>
+                            <p><strong>ขนาด:</strong> ${ship.length}m × ${ship.width}m</p>
+                        </div>
+                    `);
+                    
+                    shipMarkers[mmsi] = marker;
+                }
+            });
+
+            // Remove ships that no longer exist
+            Object.keys(shipMarkers).forEach(mmsi => {
+                if (!ships.find(s => s.mmsi === mmsi)) {
+                    map.removeLayer(shipMarkers[mmsi]);
+                    delete shipMarkers[mmsi];
+                }
+            });
+
+            updateTable(ships);
+            updateStats(ships);
+        }
+
+        // Update table
+        function updateTable(ships) {
+            const tbody = document.getElementById('shipTableBody');
+            tbody.innerHTML = ships.map(ship => `
+                <tr class="border-b border-gray-700 hover:bg-gray-700">
+                    <td class="p-3 font-medium">${ship.name}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-1 rounded text-xs" style="background-color: ${shipColors[ship.type] || '#666'}">
+                            ${ship.type_th}
+                        </span>
+                    </td>
+                    <td class="p-3">🇹🇭 ${ship.flag}</td>
+                    <td class="p-3 text-right">${ship.speed} นอต</td>
+                    <td class="p-3 text-right">${ship.course}°</td>
+                    <td class="p-3">${ship.destination_name}</td>
+                    <td class="p-3 text-right">${ship.distance_to_port} กม.</td>
+                </tr>
+            `).join('');
+        }
+
+        // Update statistics
+        function updateStats(ships) {
+            const byType = {};
+            const byFlag = {};
+            let totalSpeed = 0;
+
+            ships.forEach(ship => {
+                byType[ship.type] = (byType[ship.type] || 0) + 1;
+                byFlag[ship.flag] = (byFlag[ship.flag] || 0) + 1;
+                totalSpeed += ship.speed;
+            });
+
+            const avgSpeed = ships.length ? (totalSpeed / ships.length).toFixed(1) : 0;
+
+            document.getElementById('byType').innerHTML = Object.entries(byType)
+                .map(([type, count]) => `
+                    <div class="flex justify-between">
+                        <span>${SHIP_TYPES[type] || type}</span>
+                        <span class="font-bold">${count}</span>
+                    </div>
+                `).join('');
+
+            document.getElementById('byFlag').innerHTML = Object.entries(byFlag)
+                .map(([flag, count]) => `
+                    <div class="flex justify-between">
+                        <span>${getFlagEmoji(flag)}</span>
+                        <span class="font-bold">${count}</span>
+                    </div>
+                `).join('');
+
+            document.getElementById('stats').innerHTML = `
+                <div class="flex justify-between">
+                    <span>ความเร็วเฉลี่ย</span>
+                    <span class="font-bold">${avgSpeed} นอต</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>เรือใกล้ท่าสุด</span>
+                    <span class="font-bold">${Math.min(...ships.map(s => s.distance_to_port)).toFixed(1)} กม.</span>
+                </div>
+            `;
+        }
+
+        // Helper functions
+        const SHIP_TYPES = {
+            'Cargo': 'เรือสินค้า',
+            'Tanker': 'เรือแทงก์เกอร์',
+            'Passenger': 'เรือโดยสาร',
+            'Container': 'เรือคอนเทนเนอร์',
+            'Fishing': 'เรือประมง',
+            'Tug': 'เรือลากจูง',
+            'Military': 'เรือทหาร',
+            'Pleasure': 'เรือยอร์ช'
+        };
+
+        function getFlagEmoji(countryCode) {
+            const codePoints = countryCode
+                .toUpperCase()
+                .split('')
+                .map(char => 127397 + char.charCodeAt());
+            return String.fromCodePoint(...codePoints);
+        }
+
+        // Fetch AIS data
+        async function fetchAisData() {
+            try {
+                const response = await fetch('/api/ais/ships');
+                const ships = await response.json();
+                updateShips(ships);
+            } catch (error) {
+                console.error('Error fetching AIS data:', error);
+            }
+        }
+
+        // Initialize
+        initMap();
+        fetchAisData();
+        setInterval(fetchAisData, 5000); // Update every 5 seconds
+    </script>
+</body>
+</html>

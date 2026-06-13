@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISS Tracker - RTL-SDR Advanced</title>
+    <script src="/frontend/socket.io.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'ping-slow': 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Critical CSS — renders immediately before tailwind loads */
+        body { min-height: 100vh; overflow-x: hidden; margin: 0; color: #fff; background: linear-gradient(135deg, #111827, #7f1d1d, #c2410c); }
+        .glass-card { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        .glass-card-dark { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(17,24,39,0.4); border: 1px solid rgba(55,65,81,0.5); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(17,24,39,0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #ef4444, #ea580c); border-radius: 9999px; }
+    </style>
+    <style>
+        .glass-card { @apply backdrop-blur-xl bg-white/10 border border-white/20 shadow-xl; }
+        .glass-card-dark { @apply backdrop-blur-xl bg-gray-900/40 border border-gray-700/50 shadow-xl; }
+        #map { height: 400px; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { @apply bg-gray-900/50 rounded-full; }
+        ::-webkit-scrollbar-thumb { @apply bg-gradient-to-b from-red-500 to-orange-600 rounded-full; }
+        .iss-visible {
+            animation: ping-slow;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-red-900 to-orange-900 text-white">
+    <!-- Background -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-red-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-orange-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow" style="animation-delay: 1s;"></div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="relative z-10 container mx-auto px-4 py-4">
+        <!-- Header -->
+        <header class="mb-6">
+            <!-- Top row: back + title (left) | history + status (right) -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                    <a href="/" class="p-2 glass-card rounded-xl hover:scale-105 transition-transform">
+                        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                    </a>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-bold bg-gradient-to-r from-red-400 to-orange-400 bg-clip-text text-transparent">
+                            🛰️ ISS Tracker
+                        </h1>
+                        <p class="text-gray-400 text-xs sm:text-sm">145.800 MHz • International Space Station</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="/history" class="px-3 py-2 sm:px-4 sm:py-3 bg-yellow-500/20 text-yellow-400 rounded-xl text-xs sm:text-sm font-medium hover:bg-yellow-500/30 transition-colors whitespace-nowrap">
+                        🗄️ ประวัติ
+                    </a>
+                    <div id="iss-status-badge" class="px-3 py-2 sm:px-4 sm:py-3 bg-gray-700 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm whitespace-nowrap">
+                        <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
+                        <span id="iss-status-text">Not Visible</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Descriptions (full width, below top row) -->
+            <div class="mt-3">
+                <div class="hidden sm:block p-3 glass-card-dark rounded-xl max-w-2xl">
+                    <h3 class="text-red-400 font-semibold mb-2 text-sm">📌 หน้านี้ทำอะไรได้บ้าง?</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs text-gray-300 leading-relaxed">
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">🌍</span>
+                            <span><strong>แผนที่โลก:</strong> ดูตำแหน่งปัจจุบันของ ISS บนแผนที่</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">👁️</span>
+                            <span><strong>มองเห็นไหม:</strong> เช็คว่า ISS มองเห็นได้จากพื้นดินหรือไม่</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">⏰</span>
+                            <span><strong>เวลาดาวเทียมผ่าน:</strong> รู้ล่วงหน้าว่า ISS จะผ่านกี่โมง</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">📻</span>
+                            <span><strong>ความถี่วิทยุ:</strong> ข้อมูลความถี่สื่อสารกับ ISS (145.800 MHz)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sm:hidden mt-2 p-2 glass-card-dark rounded-xl">
+                    <p class="text-xs text-gray-400">🌍 ตำแหน่ง ISS • 👁️ มองเห็นได้ไหม • ⏰ เวลาผ่าน • 📻 145.800 MHz</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Map -->
+            <div class="lg:col-span-2 glass-card-dark p-4 rounded-2xl">
+                <h2 class="text-lg font-semibold mb-4">🌍 Current Position</h2>
+                <div id="map" class="rounded-xl"></div>
+            </div>
+
+            <!-- Info Panel -->
+            <div class="space-y-4">
+                <!-- Current Status -->
+                <div class="glass-card-dark p-6 rounded-2xl">
+                    <h2 class="text-lg font-semibold mb-4">📡 Current Status</h2>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400">Visibility</span>
+                            <span id="visibility-status" class="px-3 py-1 bg-gray-700 rounded-lg text-sm">--</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400">Altitude</span>
+                            <span class="text-orange-400 font-mono">~420 km</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400">Velocity</span>
+                            <span class="text-orange-400 font-mono">~27,600 km/h</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400">Orbit Period</span>
+                            <span class="text-orange-400 font-mono">~93 min</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Next Pass -->
+                <div class="glass-card-dark p-6 rounded-2xl">
+                    <h2 class="text-lg font-semibold mb-4">⏰ Next Pass</h2>
+                    <div id="next-pass-info" class="space-y-3">
+                        <div class="text-center text-gray-500 py-4">
+                            Loading...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pass Predictions -->
+        <div class="glass-card-dark p-6 rounded-2xl mt-6">
+            <h2 class="text-lg font-semibold mb-4">📅 Upcoming Passes (Bangkok)</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-gray-700">
+                            <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Date/Time</th>
+                            <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Duration</th>
+                            <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Max Elevation</th>
+                            <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Visible</th>
+                            <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Frequency</th>
+                        </tr>
+                    </thead>
+                    <tbody id="passes-table">
+                        <tr>
+                            <td colspan="5" class="py-8 text-center text-gray-500">Loading predictions...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Radio Info -->
+        <div class="glass-card-dark p-6 rounded-2xl mt-6">
+            <h2 class="text-lg font-semibold mb-4">📻 Radio Information</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="p-4 bg-gray-800/50 rounded-xl">
+                    <div class="text-sm text-gray-400 mb-1">Downlink Frequency</div>
+                    <div class="text-xl font-mono text-red-400">145.800 MHz</div>
+                    <div class="text-xs text-gray-500 mt-1">FM Voice</div>
+                </div>
+                <div class="p-4 bg-gray-800/50 rounded-xl">
+                    <div class="text-sm text-gray-400 mb-1">APRS Frequency</div>
+                    <div class="text-xl font-mono text-orange-400">145.825 MHz</div>
+                    <div class="text-xs text-gray-500 mt-1">1200 baud AFSK</div>
+                </div>
+                <div class="p-4 bg-gray-800/50 rounded-xl">
+                    <div class="text-sm text-gray-400 mb-1">SSTV Mode</div>
+                    <div class="text-xl font-mono text-yellow-400">PD-120</div>
+                    <div class="text-xs text-gray-500 mt-1">Robot 36, Martin 1</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load leaflet.js before the code that depends on L -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const socket = io(window.location.origin, { transports: ['polling'] });
+        let map, issMarker;
+
+        // Initialize Map
+        function initMap() {
+            map = L.map('map').setView([13.7563, 100.5018], 3);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '©OpenStreetMap ©CartoDB',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            // ISS icon
+            const issIcon = L.divIcon({
+                html: '<div class="w-4 h-4 bg-red-500 rounded-full iss-visible shadow-lg shadow-red-500/50"></div>',
+                className: 'iss-marker',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+
+            // Mock ISS position (will be updated with real data)
+            issMarker = L.marker([51.6416, -0.7844], {icon: issIcon}).addTo(map);
+            issMarker.bindPopup('<strong>🛰️ ISS</strong><br>International Space Station');
+        }
+
+        // Update ISS status
+        function updateStatus(visible) {
+            const badge = document.getElementById('iss-status-badge');
+            const statusText = document.getElementById('iss-status-text');
+            const visibilityStatus = document.getElementById('visibility-status');
+
+            if (visible) {
+                badge.className = 'px-4 py-2 bg-red-500/30 rounded-xl flex items-center gap-2 border border-red-500/50';
+                badge.innerHTML = '<div class="w-3 h-3 bg-red-500 rounded-full animate-ping"></div><span class="text-red-400 font-semibold">VISIBLE NOW!</span>';
+                statusText.textContent = 'Visible';
+                statusText.className = 'text-red-400 font-semibold';
+                visibilityStatus.textContent = '✅ YES';
+                visibilityStatus.className = 'px-3 py-1 bg-red-500/30 text-red-400 rounded-lg text-sm';
+            } else {
+                badge.className = 'px-4 py-2 bg-gray-700 rounded-xl flex items-center gap-2';
+                badge.innerHTML = '<div class="w-3 h-3 bg-gray-500 rounded-full"></div><span class="text-gray-400">Not Visible</span>';
+                statusText.textContent = 'Not Visible';
+                statusText.className = 'text-gray-400';
+                visibilityStatus.textContent = '❌ NO';
+                visibilityStatus.className = 'px-3 py-1 bg-gray-700 text-gray-400 rounded-lg text-sm';
+            }
+        }
+
+        // Load ISS passes
+        async function loadPasses() {
+            try {
+                const response = await fetch('/api/iss/passes');
+                const passes = await response.json();
+
+                const tbody = document.getElementById('passes-table');
+                if (passes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-gray-500">No upcoming passes</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = passes.map(p => `
+                    <tr class="border-b border-gray-800 hover:bg-gray-800/50 transition-colors">
+                        <td class="py-3 px-4">
+                            <div class="font-medium text-orange-400">${p.aos_formatted}</div>
+                        </td>
+                        <td class="py-3 px-4 text-gray-300">${p.duration_seconds} sec</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-1 bg-orange-500/20 text-orange-400 rounded text-xs">
+                                ${p.max_elevation}°
+                            </span>
+                        </td>
+                        <td class="py-3 px-4">
+                            ${p.visible
+                                ? '<span class="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs">✅ Visible</span>'
+                                : '<span class="px-2 py-1 bg-gray-700 text-gray-400 rounded text-xs">❌ Daylight</span>'
+                            }
+                        </td>
+                        <td class="py-3 px-4 text-gray-300 font-mono text-sm">145.800 MHz</td>
+                    </tr>
+                `).join('');
+
+                // Update next pass info
+                const nextPassEl = document.getElementById('next-pass-info');
+                const nextPass = passes[0];
+                const aosDate = new Date(nextPass.aos);
+                nextPassEl.innerHTML = `
+                    <div class="text-center">
+                        <div class="text-2xl font-bold text-orange-400">${aosDate.toLocaleDateString('th-TH')}</div>
+                        <div class="text-lg text-gray-300">${aosDate.toLocaleTimeString('th-TH', {hour: '2-digit', minute:'2-digit'})}</div>
+                        <div class="text-sm text-gray-500 mt-2">Duration: ${nextPass.duration_seconds} seconds</div>
+                        <div class="text-sm text-gray-500">Max Elevation: ${nextPass.max_elevation}°</div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Failed to load passes:', error);
+            }
+        }
+
+        // Load ISS status
+        async function loadISSStatus() {
+            try {
+                const response = await fetch('/api/iss/status');
+                const status = await response.json();
+                updateStatus(status.visible);
+            } catch (error) {
+                console.error('Failed to load ISS status:', error);
+            }
+        }
+
+        // Initialize
+        initMap();
+        loadPasses();
+        loadISSStatus();
+
+    </script>
+    <!-- Tailwind loads last — just for styles, no execution dependency -->
+    <script src="/frontend/tailwind.min.js"></script>
+</body>
+</html>

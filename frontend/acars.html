@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACARS Decoding - RTL-SDR Advanced</title>
+    <script src="/frontend/tailwind.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body class="bg-gray-900 text-white">
+    <div class="min-h-screen p-4">
+        <!-- Header -->
+        <div class="max-w-7xl mx-auto mb-4">
+            <div class="flex items-center justify-between bg-gray-800 rounded-lg p-4">
+                <div>
+                    <h1 class="text-2xl font-bold">📻 ACARS Decoding</h1>
+                    <p class="text-gray-400 text-sm">ตืดตามข้อมู ลจากเครื่ อ งบิ น (131.550 MHz)</p>
+                </div>
+                <div class="text-right">
+                    <div id="msgCount" class="text-3xl font-bold text-green-400">0</div>
+                    <div class="text-gray-400 text-sm">ข้อมู ลล่ าสุ ด</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Frequency Display -->
+        <div class="max-w-7xl mx-auto mb-4">
+            <div class="bg-gray-800 rounded-lg p-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm text-gray-400">ความถี่</div>
+                        <div class="text-2xl font-bold text-blue-400">131.550 MHz</div>
+                    </div>
+                    <div>
+                        <div class="text-sm text-gray-400">โหมด</div>
+                        <div class="text-2xl font-bold text-green-400">AM</div>
+                    </div>
+                    <div>
+                        <div class="text-sm text-gray-400">สถานะ</div>
+                        <div class="text-2xl font-bold text-green-400">● ออนไลน์</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages List -->
+        <div class="max-w-7xl mx-auto">
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h2 class="text-xl font-bold mb-4">📋 ข้อมู ลล่ าสุ ด</h2>
+                <div class="space-y-3" id="messagesList">
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="max-w-7xl mx-auto mt-4 grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h3 class="text-lg font-bold mb-2">📊 ข้อมู ลทังหมด</h3>
+                <div id="totalMessages" class="text-3xl font-bold text-blue-400">0</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h3 class="text-lg font-bold mb-2">✈️ เครื่ อ งบิ น</h3>
+                <div id="aircraftCount" class="text-3xl font-bold text-green-400">0</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h3 class="text-lg font-bold mb-2">📡 สั ญญาณเฉลี่ ย</h3>
+                <div id="avgSignal" class="text-3xl font-bold text-yellow-400">0 dB</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4">
+                <h3 class="text-lg font-bold mb-2">🏷️ Label</h3>
+                <div id="labelCount" class="text-3xl font-bold text-purple-400">0</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let messagesData = [];
+
+        // Format message for display
+        function formatMessage(msg) {
+            const labelColors = {
+                'H1': 'bg-blue-600',
+                'B6': 'bg-green-600',
+                'B3': 'bg-yellow-600',
+                'B4': 'bg-purple-600',
+                '5Z': 'bg-red-600',
+                'SQ': 'bg-orange-600',
+                'PR': 'bg-pink-600'
+            };
+
+            return `
+                <div class="bg-gray-700 rounded-lg p-4 border-l-4 ${labelColors[msg.label] || 'bg-gray-600'}">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center space-x-3">
+                            <span class="px-3 py-1 rounded text-xs font-bold ${labelColors[msg.label] || 'bg-gray-600'}">
+                                ${msg.label}
+                            </span>
+                            <span class="text-lg font-bold">${msg.aircraft}</span>
+                        </div>
+                        <div class="text-sm text-gray-400">${msg.timestamp_str}</div>
+                    </div>
+                    <div class="font-mono text-sm bg-gray-900 p-2 rounded mb-2">
+                        ${msg.message}
+                    </div>
+                    <div class="flex items-center space-x-4 text-sm text-gray-400">
+                        <span>📋 ${msg.type_desc}</span>
+                        <span>📡 ${msg.signal_strength} dB</span>
+                        <span>⚠️ Errors: ${msg.error_count}</span>
+                        <span>📍 ${msg.frequency} MHz</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Update messages display
+        function updateMessages(messages) {
+            messagesData = messages;
+            document.getElementById('msgCount').textContent = messages.length;
+            
+            const list = document.getElementById('messagesList');
+            list.innerHTML = messages.map(msg => formatMessage(msg)).join('');
+
+            // Update stats
+            document.getElementById('totalMessages').textContent = messages.length;
+            document.getElementById('aircraftCount').textContent = new Set(messages.map(m => m.aircraft)).size;
+            document.getElementById('labelCount').textContent = new Set(messages.map(m => m.label)).size;
+            
+            const avgSignal = messages.length ? Math.round(messages.reduce((sum, m) => sum + m.signal_strength, 0) / messages.length) : 0;
+            document.getElementById('avgSignal').textContent = `${avgSignal} dB`;
+        }
+
+        // Fetch ACARS data
+        async function fetchAcarsData() {
+            try {
+                const response = await fetch('/api/acars/messages');
+                const messages = await response.json();
+                updateMessages(messages);
+            } catch (error) {
+                console.error('Error fetching ACARS data:', error);
+            }
+        }
+
+        // Initialize
+        fetchAcarsData();
+        setInterval(fetchAcarsData, 3000); // Update every 3 seconds
+    </script>
+</body>
+</html>

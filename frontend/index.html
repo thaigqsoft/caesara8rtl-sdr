@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTL-SDR Advanced - Dashboard</title>
+    <script src="/frontend/socket.io.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 3D Card Effects */
+        .card-3d {
+            background: linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(15,23,42,0.95) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        .card-3d:hover {
+            transform: translateY(-10px) rotateX(5deg) rotateY(-5deg);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5), 0 0 30px rgba(var(--glow-color), 0.3);
+            border-color: rgba(255,255,255,0.3);
+        }
+        
+        .card-3d::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 50%);
+            border-radius: 1rem;
+            pointer-events: none;
+        }
+        
+        /* Glow Effects */
+        .glow-blue { --glow-color: 59, 130, 246; }
+        .glow-green { --glow-color: 34, 197, 94; }
+        .glow-red { --glow-color: 239, 68, 68; }
+        .glow-purple { --glow-color: 168, 85, 247; }
+        .glow-yellow { --glow-color: 234, 179, 8; }
+        .glow-pink { --glow-color: 236, 72, 153; }
+        .glow-cyan { --glow-color: 6, 182, 212; }
+        
+        /* Icon Animations */
+        .icon-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .icon-pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        
+        /* Stat Number Animation */
+        .stat-number {
+            background: linear-gradient(90deg, #fff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        /* Tooltip */
+        .tooltip {
+            position: relative;
+        }
+        
+        .tooltip::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%) translateY(-10px);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s;
+            z-index: 100;
+        }
+        
+        .tooltip:hover::after {
+            opacity: 1;
+            transform: translateX(-50%) translateY(-5px);
+        }
+        
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .card-3d:hover {
+                transform: translateY(-5px);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-slate-900 to-gray-900 min-h-screen text-white">
+    <!-- Header -->
+    <header class="bg-slate-800/50 backdrop-blur-lg border-b border-slate-700 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center icon-pulse">
+                        🛰️
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">RTL-SDR Advanced</h1>
+                        <p class="text-xs text-gray-400">Aircraft & Satellite Tracking</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="hidden md:flex items-center space-x-2">
+                        <div id="status-indicator" class="w-3 h-3 bg-red-500 rounded-full"></div>
+                        <span id="status-text" class="text-sm text-gray-400">Connecting...</span>
+                    </div>
+                    <div class="text-right">
+                        <div id="server-time" class="text-sm font-mono text-blue-400">--:--:--</div>
+                        <div class="text-xs text-gray-500">Server Time</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <!-- Quick Stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="card-3d glow-blue">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-xs text-gray-400 mb-1">✈️ Aircraft</div>
+                        <div id="stat-aircraft" class="stat-number text-3xl font-bold">0</div>
+                    </div>
+                    <div class="text-4xl icon-float">✈️</div>
+                </div>
+            </div>
+            
+            <div class="card-3d glow-green">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-xs text-gray-400 mb-1">🚢 Ships</div>
+                        <div id="stat-ships" class="stat-number text-3xl font-bold">0</div>
+                    </div>
+                    <div class="text-4xl icon-float">🚢</div>
+                </div>
+            </div>
+            
+            <div class="card-3d glow-purple">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-xs text-gray-400 mb-1">🛰️ Satellites</div>
+                        <div id="stat-satellites" class="stat-number text-3xl font-bold">0</div>
+                    </div>
+                    <div class="text-4xl icon-float">🛰️</div>
+                </div>
+            </div>
+            
+            <div class="card-3d glow-yellow">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-xs text-gray-400 mb-1">📻 Signals</div>
+                        <div id="stat-signals" class="stat-number text-3xl font-bold">0</div>
+                    </div>
+                    <div class="text-4xl icon-float">📻</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Feature Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- ADS-B -->
+            <a href="/ads-b" class="block tooltip" data-tooltip="ตืดตามเครื่ อ งบิ นแบบเรียลไทม์">
+                <div class="card-3d glow-blue h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center text-3xl icon-float">
+                            ✈️
+                        </div>
+                        <span id="ads-b-status" class="px-3 py-1 bg-gray-700 rounded-full text-xs">OFFLINE</span>
+                    </div>
+                    <h3 class="text-lg font-bold mb-2">ADS-B Aircraft Tracking</h3>
+                    <p class="text-sm text-gray-400 mb-4">ตืดตามเครื่ อ งบิ นแบบเรียลไทม์จากสั ญญาณ ADS-B (1090 MHz)</p>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-gray-500">📍 1090 MHz</span>
+                        <span class="text-blue-400 font-semibold">เปิดดู →</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- AIS -->
+            <a href="/ais" class="block tooltip" data-tooltip="ตืดตามเรือในอ่ าวไทย">
+                <div class="card-3d glow-cyan h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 bg-cyan-500/20 rounded-xl flex items-center justify-center text-3xl icon-float">
+                            🚢
+                        </div>
+                        <span class="px-3 py-1 bg-green-500/30 text-green-400 rounded-full text-xs">ONLINE</span>
+                    </div>
+                    <h3 class="text-lg font-bold mb-2">AIS Ship Tracking</h3>
+                    <p class="text-sm text-gray-400 mb-4">ตืดตามเรือในอ่ าวไทยและอันดามันจากสั ญญาณ AIS (162 MHz)</p>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-gray-500">📍 162 MHz</span>
+                        <span class="text-cyan-400 font-semibold">เปิดดู →</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- ACARS -->
+            <a href="/acars" class="block tooltip" data-tooltip="ข้ อ ความจากเครื่ อ งบิ น">
+                <div class="card-3d glow-purple h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 bg-purple-500/20 rounded-xl flex items-center justify-center text-3xl icon-float">
+                            📻
+                        </div>
+                        <span class="px-3 py-1 bg-green-500/30 text-green-400 rounded-full text-xs">ONLINE</span>
+                    </div>
+                    <h3 class="text-lg font-bold mb-2">ACARS Decoding</h3>
+                    <p class="text-sm text-gray-400 mb-4">อ่านข้ อ ความจากเครื่ อ งบิ นสื่ อ สารกั บ ภาคพื้ น (131.550 MHz)</p>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-gray-500">📍 131.550 MHz</span>
+                        <span class="text-purple-400 font-semibold">เปิดดู →</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- ISS -->
+            <a href="/iss" class="block tooltip" data-tooltip="ตืดตามสถานี อ วกาศ">
+                <div class="card-3d glow-red h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 bg-red-500/20 rounded-xl flex items-center justify-center text-3xl icon-float">
+                            🛰️
+                        </div>
+                        <span id="iss-status" class="px-3 py-1 bg-gray-700 rounded-full text-xs">--</span>
+                    </div>
+                    <h3 class="text-lg font-bold mb-2">ISS Tracker</h3>
+                    <p class="text-sm text-gray-400 mb-4">ตืดตามสถานี อ วกาศนานาชาติและทำนายเวลาผ่ าน</p>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-gray-500">🔭 Real-time</span>
+                        <span class="text-red-400 font-semibold">เปิดดู →</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- NOAA -->
+            <a href="/noaa" class="block tooltip" data-tooltip="ภาพอากาศจากดาวเที ยม">
+                <div class="card-3d glow-green h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 bg-green-500/20 rounded-xl flex items-center justify-center text-3xl icon-float">
+                            📡
+                        </div>
+                        <span id="noaa-status" class="px-3 py-1 bg-gray-700 rounded-full text-xs">OFFLINE</span>
+                    </div>
+                    <h3 class="text-lg font-bold mb-2">NOAA Satellite</h3>
+                    <p class="text-sm text-gray-400 mb-4">รั บ ภาพอากาศจากดาวเที ยม NOAA (137 MHz)</p>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-gray-500">📍 137 MHz</span>
+                        <span class="text-green-400 font-semibold">เปิดดู →</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Spectrum -->
+            <a href="/spectrum" class="block tooltip" data-tooltip="วิ เคราะห์สั ญญาณ">
+                <div class="card-3d glow-yellow h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 bg-yellow-500/20 rounded-xl flex items-center justify-center text-3xl icon-float">
+                            📊
+                        </div>
+                        <span id="spectrum-status" class="px-3 py-1 bg-gray-700 rounded-full text-xs">OFFLINE</span>
+                    </div>
+                    <h3 class="text-lg font-bold mb-2">Spectrum Analyzer</h3>
+                    <p class="text-sm text-gray-400 mb-4">วิ เคราะห์สเปกตรัมความถี่ วาดกราฟ Waterfall</p>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-gray-500">📈 Real-time</span>
+                        <span class="text-yellow-400 font-semibold">เปิดดู →</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <!-- Device Info & Activity Log -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Device Info -->
+            <div class="card-3d glow-blue">
+                <h3 class="text-lg font-bold mb-4 flex items-center">
+                    <span class="mr-2">🔌</span> RTL-SDR Device
+                </h3>
+                <div id="device-info" class="text-sm text-gray-400">
+                    <div class="animate-pulse">กำลังตรวจสอบอุปกรณ
+</div>
+                </div>
+                <div class="mt-4 pt-4 border-t border-slate-700">
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <div class="text-gray-500">Manufacturer</div>
+                            <div class="text-white font-medium">Realtek</div>
+                        </div>
+                        <div>
+                            <div class="text-gray-500">Model</div>
+                            <div class="text-white font-medium">RTL2832U</div>
+                        </div>
+                        <div>
+                            <div class="text-gray-500">Tuner</div>
+                            <div id="tuner-info" class="text-white font-medium">--</div>
+                        </div>
+                        <div>
+                            <div class="text-gray-500">Status</div>
+                            <div id="device-status" class="text-green-400 font-medium">● Online</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity Log -->
+            <div class="card-3d glow-purple">
+                <h3 class="text-lg font-bold mb-4 flex items-center">
+                    <span class="mr-2">📋</span> Activity Log
+                </h3>
+                <div id="activity-log" class="space-y-2 max-h-64 overflow-y-auto">
+                    <div class="text-sm text-gray-500 text-center py-8">ยังไม่มีกิจกรรม</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Telegram Status -->
+        <div class="card-3d glow-green">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center text-2xl">
+                        🔔
+                    </div>
+                    <div>
+                        <h3 class="font-bold">Telegram Notifications</h3>
+                        <p class="text-sm text-gray-400">แจ้ งเตือ น ISS, เรือ, เครื่ อ งบิ น</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-green-400 font-bold">● Active</div>
+                    <div class="text-xs text-gray-500">Chat ID: 1316131695</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800/50 backdrop-blur-lg border-t border-slate-700 mt-8">
+        <div class="max-w-7xl mx-auto px-4 py-4">
+            <div class="flex items-center justify-between text-xs text-gray-500">
+                <div>🛰️ RTL-SDR Advanced v2.0</div>
+                <div>พั ฒนาโดย แพรวา AI Assistant</div>
+                <div>Server: 192.168.161.160:8080</div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ===== Socket.IO =====
+        const socket = io(window.location.origin, { transports: ['polling'] });
+        let systemState = {};
+
+        function addActivity(message, type) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('th-TH');
+            const colors = {
+                info: 'text-gray-300',
+                success: 'text-green-400',
+                warning: 'text-yellow-400',
+                error: 'text-red-400'
+            };
+            const el = document.createElement('div');
+            el.className = 'flex items-center gap-3 p-2 bg-slate-800/50 rounded-lg';
+            el.innerHTML = `
+                <span class="text-xs text-gray-500 font-mono">${timeStr}</span>
+                <span class="text-sm ${colors[type] || colors.info}">${message}</span>
+            `;
+            const log = document.getElementById('activity-log');
+            if (log) {
+                if (log.querySelector('.text-center')) log.innerHTML = '';
+                log.insertBefore(el, log.firstChild);
+                while (log.children.length > 10) log.removeChild(log.lastChild);
+            }
+        }
+
+        socket.on('connect', () => {
+            addActivity('เชื่ อมต่ อเซิร ์ฟเวอร ์สํ าเร็ จ', 'success');
+            document.getElementById('status-indicator').className = 'w-3 h-3 bg-green-500 rounded-full';
+            document.getElementById('status-text').textContent = 'Connected';
+            document.getElementById('status-text').className = 'text-sm font-medium text-green-400';
+        });
+
+        socket.on('disconnect', () => {
+            addActivity('ขาดการเชื่ อมต่ อ', 'error');
+            document.getElementById('status-indicator').className = 'w-3 h-3 bg-red-500 rounded-full';
+            document.getElementById('status-text').textContent = 'Disconnected';
+        });
+
+        socket.on('device_info', (info) => {
+            const deviceInfo = document.getElementById('device-info');
+            const tunerInfo = document.getElementById('tuner-info');
+            
+            if (info.device_found) {
+                deviceInfo.innerHTML = `<div class="text-green-400">✅ ${info.manufacturer} ${info.product}</div>`;
+                tunerInfo.textContent = info.tuner || 'Unknown';
+                addActivity('ตรวจพบอุปกรณ ์ RTL-SDR', 'success');
+            } else {
+                deviceInfo.innerHTML = `<div class="text-yellow-400">⚠️ Demo Mode</div>`;
+                tunerInfo.textContent = 'Virtual';
+                addActivity('ไม ่พบอุปกรณ ์ - โหมดจําลอง', 'warning');
+            }
+        });
+
+        socket.on('system_state', (state) => {
+            systemState = state;
+            
+            const setBadge = (id, text, colorClass) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.textContent = text;
+                    el.className = `px-3 py-1 rounded-full text-xs ${colorClass}`;
+                }
+            };
+            
+            // ADS-B
+            if (state.ads_b?.running) {
+                setBadge('ads-b-status', 'ONLINE', 'bg-blue-500/30 text-blue-400');
+                document.getElementById('stat-aircraft').textContent = state.ads_b.aircraft_count || 0;
+            } else {
+                setBadge('ads-b-status', 'OFFLINE', 'bg-gray-700 text-gray-400');
+            }
+            
+            // NOAA
+            if (state.noaa?.capturing) {
+                setBadge('noaa-status', 'CAPTURING', 'bg-green-500/30 text-green-400');
+            } else if (state.noaa?.running) {
+                setBadge('noaa-status', 'ONLINE', 'bg-green-500/30 text-green-400');
+            } else {
+                setBadge('noaa-status', 'OFFLINE', 'bg-gray-700 text-gray-400');
+            }
+            
+            // ISS
+            if (state.iss?.visible) {
+                setBadge('iss-status', 'VISIBLE', 'bg-red-500/30 text-red-400');
+                document.getElementById('stat-satellites').textContent = '1';
+            } else {
+                setBadge('iss-status', 'TRACKING', 'bg-gray-700 text-gray-400');
+            }
+            
+            // Spectrum
+            if (state.spectrum?.running) {
+                setBadge('spectrum-status', 'ONLINE', 'bg-yellow-500/30 text-yellow-400');
+                document.getElementById('stat-signals').textContent = 'Active';
+            } else {
+                setBadge('spectrum-status', 'OFFLINE', 'bg-gray-700 text-gray-400');
+            }
+        });
+
+        // Fetch additional stats
+        async function fetchStats() {
+            try {
+                const [aisRes, acarsRes] = await Promise.all([
+                    fetch('/api/ais/stats').then(r => r.json()),
+                    fetch('/api/acars/stats').then(r => r.json())
+                ]);
+                
+                if (aisRes.total_ships) {
+                    document.getElementById('stat-ships').textContent = aisRes.total_ships;
+                }
+                
+                if (acarsRes.total_messages) {
+                    document.getElementById('stat-signals').textContent = acarsRes.total_messages;
+                }
+            } catch (e) {
+                console.error('Stats error:', e);
+            }
+        }
+
+        // Update time
+        function updateTime() {
+            const now = new Date();
+            // Thailand timezone (UTC+7)
+            const thTime = now.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });
+            const thDate = now.toLocaleDateString('th-TH', { 
+                timeZone: 'Asia/Bangkok',
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            document.getElementById('server-time').textContent = thTime;
+            
+            // Add date display
+            let dateEl = document.getElementById('server-date');
+            if (!dateEl) {
+                const timeEl = document.getElementById('server-time');
+                dateEl = document.createElement('div');
+                dateEl.id = 'server-date';
+                dateEl.className = 'text-xs text-gray-500 mt-1';
+                dateEl.style.marginTop = '0.25rem';
+                timeEl.parentNode.insertBefore(dateEl, timeEl.nextSibling);
+            }
+            dateEl.textContent = thDate;
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            updateTime();
+            fetchStats();
+            setInterval(updateTime, 1000);
+            setInterval(fetchStats, 5000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADS-B Aircraft Tracking - RTL-SDR Advanced</title>
+    <script src="/frontend/socket.io.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Critical CSS — renders immediately before tailwind loads */
+        body { min-height: 100vh; overflow-x: hidden; margin: 0; color: #fff; background: linear-gradient(135deg, #111827, #1e3a5f, #4a1d96); }
+        .glass-card { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        .glass-card-dark { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(17,24,39,0.4); border: 1px solid rgba(55,65,81,0.5); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(17,24,39,0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #3b82f6, #06b6d4); border-radius: 9999px; }
+    </style>
+    <style>
+        .glass-card { @apply backdrop-blur-xl bg-white/10 border border-white/20 shadow-xl; }
+        .glass-card-dark { @apply backdrop-blur-xl bg-gray-900/40 border border-gray-700/50 shadow-xl; }
+        #map { height: calc(100vh - 200px); min-height: 500px; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { @apply bg-gray-900/50 rounded-full; }
+        ::-webkit-scrollbar-thumb { @apply bg-gradient-to-b from-blue-500 to-cyan-600 rounded-full; }
+        .aircraft-icon {
+            filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.8));
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 text-white">
+    <!-- Background -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow"></div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="relative z-10 container mx-auto px-4 py-4">
+        <!-- Header -->
+        <header class="mb-4">
+            <!-- Top row: back + title (left) | history + toggle (right) -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                    <a href="/" class="p-2 glass-card rounded-xl hover:scale-105 transition-transform">
+                        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                    </a>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
+                            ✈️ ADS-B Aircraft Tracking
+                        </h1>
+                        <p class="text-gray-400 text-xs sm:text-sm">1090 MHz • Real-time Flight Tracker</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="/history" class="px-3 py-2 sm:px-4 sm:py-3 bg-yellow-500/20 text-yellow-400 rounded-xl text-xs sm:text-sm font-medium hover:bg-yellow-500/30 transition-colors">
+                        🗄️ ประวัติ
+                    </a>
+                    <button id="toggle-scan" class="px-4 py-2 sm:px-6 sm:py-3 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl font-semibold hover:scale-105 transition-transform flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="scan-btn-text">Start</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Language/Description section (full width, below top row) -->
+            <div class="mt-3">
+                <!-- Desktop description -->
+                <div class="hidden sm:block p-3 glass-card-dark rounded-xl max-w-2xl">
+                    <h3 class="text-blue-400 font-semibold mb-2 text-sm">📌 หน้านี้ทำอะไรได้บ้าง?</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs text-gray-300 leading-relaxed">
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">🗺️</span>
+                            <span><strong>แผนที่ Live:</strong> แสดงตำแหน่งเครื่องบินแบบ Real-time</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">📋</span>
+                            <span><strong>รายการเครื่องบิน:</strong> ดูรายชื่อ เที่ยวบิน ความสูง ความเร็ว</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">🔍</span>
+                            <span><strong>คลิกเพื่อดูรายละเอียด:</strong> คลิกเครื่องบินเพื่อดูข้อมูลเชิงลึก (Altitude, Speed, Heading, Vertical Rate)</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">▶️</span>
+                            <span><strong>Start/Stop:</strong> เริ่ม/หยุด การรับสัญญาณ ADS-B</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mobile-only compact description -->
+                <div class="sm:hidden p-2 glass-card-dark rounded-xl">
+                    <p class="text-xs text-gray-400">🗺️ แผนที่ Live • 📋 รายการเครื่องบิน • 🔍 คลิกดูรายละเอียด • ▶️ เริ่มสแกนอัตโนมัติ</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+            <!-- Map -->
+            <div class="lg:col-span-3 glass-card-dark p-4 rounded-2xl">
+                <div id="map" class="rounded-xl"></div>
+            </div>
+
+            <!-- Aircraft List -->
+            <div class="glass-card-dark p-4 rounded-2xl h-[calc(100vh-200px)] overflow-y-auto">
+                <h2 class="text-lg font-semibold mb-4 flex items-center justify-between">
+                    <span>🛩️ Aircraft List</span>
+                    <span id="aircraft-count" class="px-2 py-1 bg-blue-500/30 text-blue-400 rounded text-xs">0</span>
+                </h2>
+                <div id="aircraft-list" class="space-y-2">
+                    <div class="text-center text-gray-500 py-8">
+                        <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                        </svg>
+                        <p class="text-sm">Connecting...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flight Detail Modal -->
+    <div id="flight-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div id="modal-backdrop" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+        <div id="modal-content" class="relative w-full max-w-lg glass-card-dark rounded-2xl p-6 border border-cyan-500/30 shadow-2xl shadow-cyan-500/20 scale-95 opacity-0 transition-all duration-300">
+            <!-- Close button -->
+            <button id="modal-close" class="absolute top-4 right-4 p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors">
+                <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <!-- Header -->
+            <div class="flex items-center gap-3 mb-5">
+                <div class="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 id="modal-flight" class="text-2xl font-bold text-white">---</h2>
+                    <p id="modal-icao" class="text-sm text-gray-400">---</p>
+                </div>
+            </div>
+
+            <!-- Data Grid -->
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <!-- Altitude -->
+                <div class="p-3 bg-white/5 rounded-xl">
+                    <div class="flex items-center gap-1.5 text-xs text-gray-400 mb-1.5">
+                        <span>📏</span> Altitude
+                    </div>
+                    <div id="modal-altitude" class="text-xl font-bold text-orange-400">---</div>
+                    <div class="mt-1.5 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                        <div id="modal-alt-bar" class="h-full bg-gradient-to-r from-orange-400 to-red-500 rounded-full" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <!-- Speed -->
+                <div class="p-3 bg-white/5 rounded-xl">
+                    <div class="flex items-center gap-1.5 text-xs text-gray-400 mb-1.5">
+                        <span>💨</span> Speed
+                    </div>
+                    <div id="modal-speed" class="text-xl font-bold text-green-400">---</div>
+                    <div class="mt-1.5 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                        <div id="modal-spd-bar" class="h-full bg-gradient-to-r from-green-400 to-emerald-500 rounded-full" style="width:0%"></div>
+                    </div>
+                </div>
+
+                <!-- Heading -->
+                <div class="p-3 bg-white/5 rounded-xl">
+                    <div class="flex items-center gap-1.5 text-xs text-gray-400 mb-1.5">
+                        <span>🧭</span> Heading
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="modal-heading" class="text-xl font-bold text-cyan-300">---</span>
+                        <span id="modal-heading-arrow" class="text-2xl inline-block transition-transform">⬆️</span>
+                    </div>
+                    <div class="text-xs text-gray-500">degrees</div>
+                </div>
+
+                <!-- Vertical Rate -->
+                <div class="p-3 bg-white/5 rounded-xl">
+                    <div class="flex items-center gap-1.5 text-xs text-gray-400 mb-1.5">
+                        <span>📈</span> Vertical Rate
+                    </div>
+                    <div id="modal-vrate" class="text-xl font-bold text-purple-400">---</div>
+                    <div id="modal-vrate-dir" class="text-xs mt-0.5">---</div>
+                </div>
+            </div>
+
+            <!-- Position -->
+            <div class="p-3 bg-white/5 rounded-xl mb-4">
+                <div class="flex items-center gap-1.5 text-xs text-gray-400 mb-2">
+                    <span>📍</span> Position
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                        <span class="text-gray-500">Lat:</span>
+                        <span id="modal-lat" class="text-gray-300 font-mono">---</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-500">Lon:</span>
+                        <span id="modal-lon" class="text-gray-300 font-mono">---</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timestamp -->
+            <div class="flex items-center justify-between">
+                <div class="text-xs text-gray-500">
+                    🕐 Last update: <span id="modal-time">---</span>
+                </div>
+                <button id="modal-close-btn" class="px-5 py-2 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl text-sm font-semibold hover:scale-105 transition-transform">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load leaflet.js before the code that depends on L -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const socket = io(window.location.origin, { transports: ['polling'] });
+        let map, aircraftMarkers = {};
+        let isScanning = false;
+
+        // Initialize Map (Bangkok)
+        function initMap() {
+            map = L.map('map').setView([13.7563, 100.5018], 9);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '©OpenStreetMap ©CartoDB',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Custom aircraft icon
+            window.aircraftIcon = L.divIcon({
+                html: '<svg class="aircraft-icon" width="24" height="24" viewBox="0 0 24 24" fill="#3B82F6"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>',
+                className: 'aircraft-marker',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+        }
+
+        // ===== Flight Detail Modal =====
+        let modalAircraftData = null;
+
+        function openFlightModal(ac) {
+            modalAircraftData = ac;
+            const modal = document.getElementById('flight-modal');
+            const content = document.getElementById('modal-content');
+
+            // Populate data
+            document.getElementById('modal-flight').textContent = ac.flight;
+            document.getElementById('modal-icao').textContent = 'ICAO: ' + ac.icao;
+            document.getElementById('modal-altitude').textContent = ac.altitude.toLocaleString() + ' ft';
+            document.getElementById('modal-speed').textContent = ac.speed + ' kt';
+
+            // Heading with arrow
+            document.getElementById('modal-heading').textContent = ac.heading + '°';
+            const headingArrow = document.getElementById('modal-heading-arrow');
+            headingArrow.style.transform = 'rotate(' + ac.heading + 'deg)';
+            headingArrow.textContent = '✈️';
+
+            // Vertical rate
+            const vrateEl = document.getElementById('modal-vrate');
+            const vrateDir = document.getElementById('modal-vrate-dir');
+            if (ac.vertical_rate > 0) {
+                vrateEl.textContent = '+' + ac.vertical_rate + ' ft/min';
+                vrateDir.textContent = '⬆ Climbing';
+                vrateDir.className = 'text-xs text-green-400';
+            } else if (ac.vertical_rate < 0) {
+                vrateEl.textContent = ac.vertical_rate + ' ft/min';
+                vrateDir.textContent = '⬇ Descending';
+                vrateDir.className = 'text-xs text-red-400';
+            } else {
+                vrateEl.textContent = '0 ft/min';
+                vrateDir.textContent = '➡ Level';
+                vrateDir.className = 'text-xs text-gray-400';
+            }
+
+            // Position
+            document.getElementById('modal-lat').textContent = ac.lat.toFixed(4);
+            document.getElementById('modal-lon').textContent = ac.lon.toFixed(4);
+
+            // Timestamp
+            const ts = ac.timestamp || new Date().toISOString();
+            const d = new Date(ts);
+            document.getElementById('modal-time').textContent = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            // Altitude bar (max 45000 ft)
+            const altPct = Math.min(100, (ac.altitude / 45000) * 100);
+            document.getElementById('modal-alt-bar').style.width = altPct + '%';
+
+            // Speed bar (max 600 kt)
+            const spdPct = Math.min(100, (ac.speed / 600) * 100);
+            document.getElementById('modal-spd-bar').style.width = spdPct + '%';
+
+            // Show modal with animation
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeFlightModal() {
+            const modal = document.getElementById('flight-modal');
+            const content = document.getElementById('modal-content');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // Modal close handlers
+        document.getElementById('modal-close').addEventListener('click', closeFlightModal);
+        document.getElementById('modal-close-btn').addEventListener('click', closeFlightModal);
+        document.getElementById('modal-backdrop').addEventListener('click', closeFlightModal);
+
+        // Update aircraft on map + list
+        function updateAircraft(data) {
+            document.getElementById('aircraft-count').textContent = data.count;
+
+            const listEl = document.getElementById('aircraft-list');
+            listEl.innerHTML = '';
+
+            data.aircraft.forEach(ac => {
+                // Update map marker
+                if (aircraftMarkers[ac.icao]) {
+                    aircraftMarkers[ac.icao].setLatLng([ac.lat, ac.lon]);
+                    // Remove old popup bind, add click → modal
+                    aircraftMarkers[ac.icao].unbindPopup();
+                } else {
+                    const marker = L.marker([ac.lat, ac.lon], {icon: window.aircraftIcon}).addTo(map);
+                    aircraftMarkers[ac.icao] = marker;
+                }
+                // Marker click → modal + zoom (remove old handler first to prevent accumulation)
+                aircraftMarkers[ac.icao].off('click');
+                aircraftMarkers[ac.icao].on('click', function() {
+                    map.setView([ac.lat, ac.lon], 12);
+                    openFlightModal(ac);
+                });
+
+                // Add to list
+                const item = document.createElement('div');
+                item.className = 'p-3 bg-gray-800/50 rounded-lg hover:bg-gray-700/50 cursor-pointer transition-colors border border-transparent hover:border-blue-500/30';
+                item.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-semibold text-blue-400">${ac.flight}</div>
+                            <div class="text-xs text-gray-500">${ac.icao}</div>
+                        </div>
+                        <div class="text-right text-xs">
+                            <div class="text-gray-300">${ac.altitude.toLocaleString()} ft</div>
+                            <div class="text-gray-500">${ac.speed} kt</div>
+                        </div>
+                    </div>
+                `;
+                item.addEventListener('click', () => {
+                    map.setView([ac.lat, ac.lon], 12);
+                    openFlightModal(ac);
+                });
+                listEl.appendChild(item);
+            });
+
+            // Remove old markers
+            Object.keys(aircraftMarkers).forEach(icao => {
+                if (!data.aircraft.find(ac => ac.icao === icao)) {
+                    map.removeLayer(aircraftMarkers[icao]);
+                    delete aircraftMarkers[icao];
+                }
+            });
+
+            // Refresh modal data if it's open
+            if (!document.getElementById('flight-modal').classList.contains('hidden') && modalAircraftData) {
+                const updated = data.aircraft.find(ac => ac.icao === modalAircraftData.icao);
+                if (updated) {
+                    openFlightModal(updated);
+                }
+            }
+        }
+
+        // Socket events
+        socket.on('connect', () => {
+            console.log('Connected to server: auto-starting scan');
+            // Auto-start scanning so aircraft appear immediately
+            socket.emit('start_ads_b');
+            isScanning = true;
+            document.getElementById('scan-btn-text').textContent = 'Stop';
+        });
+
+        socket.on('aircraft_update', (data) => {
+            updateAircraft(data);
+        });
+
+        // Toggle scan
+        document.getElementById('toggle-scan').addEventListener('click', () => {
+            if (isScanning) {
+                socket.emit('stop_ads_b');
+                document.getElementById('scan-btn-text').textContent = 'Start';
+            } else {
+                socket.emit('start_ads_b');
+                document.getElementById('scan-btn-text').textContent = 'Stop';
+            }
+            isScanning = !isScanning;
+        });
+
+        // Initialize
+        initMap();
+
+    </script>
+    <!-- Tailwind loads last — just for styles, no execution dependency -->
+    <script src="/frontend/tailwind.min.js"></script>
+</body>
+</html>

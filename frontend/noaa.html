@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOAA Satellite - RTL-SDR Advanced</title>
+    <script src="/frontend/socket.io.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 3s linear infinite',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Critical CSS — renders immediately before tailwind loads */
+        body { min-height: 100vh; overflow-x: hidden; margin: 0; color: #fff; background: linear-gradient(135deg, #111827, #064e3b, #047857); }
+        .glass-card { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        .glass-card-dark { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(17,24,39,0.4); border: 1px solid rgba(55,65,81,0.5); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(17,24,39,0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #22c55e, #059669); border-radius: 9999px; }
+    </style>
+    <style>
+        .glass-card { @apply backdrop-blur-xl bg-white/10 border border-white/20 shadow-xl; }
+        .glass-card-dark { @apply backdrop-blur-xl bg-gray-900/40 border border-gray-700/50 shadow-xl; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { @apply bg-gray-900/50 rounded-full; }
+        ::-webkit-scrollbar-thumb { @apply bg-gradient-to-b from-green-500 to-emerald-600 rounded-full; }
+        .satellite-orbit {
+            animation: orbit 90s linear infinite;
+        }
+        @keyframes orbit {
+            from { transform: rotate(0deg) translateX(120px) rotate(0deg); }
+            to { transform: rotate(360deg) translateX(120px) rotate(-360deg); }
+        }
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-green-900 to-emerald-900 text-white">
+    <!-- Background -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-green-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow" style="animation-delay: 1s;"></div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="relative z-10 container mx-auto px-4 py-4">
+        <!-- Header -->
+        <header class="mb-6">
+            <!-- Top row: back + title (left) | history + capture (right) -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                    <a href="/" class="p-2 glass-card rounded-xl hover:scale-105 transition-transform">
+                        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                    </a>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-bold bg-gradient-to-r from-green-400 to-emerald-400 bg-clip-text text-transparent">
+                            🌤️ NOAA Satellite
+                        </h1>
+                        <p class="text-gray-400 text-xs sm:text-sm">137 MHz • Weather Satellite Images</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="/history" class="px-3 py-2 sm:px-4 sm:py-3 bg-yellow-500/20 text-yellow-400 rounded-xl text-xs sm:text-sm font-medium hover:bg-yellow-500/30 transition-colors">
+                        🗄️ ประวัติ
+                    </a>
+                    <button id="capture-btn" class="px-4 py-2 sm:px-6 sm:py-3 bg-gradient-to-r from-green-500 to-emerald-500 rounded-xl font-semibold hover:scale-105 transition-transform flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span id="capture-btn-text">Start Capture</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Descriptions (full width, below top row) -->
+            <div class="mt-3">
+                <div class="hidden sm:block p-3 glass-card-dark rounded-xl max-w-2xl">
+                    <h3 class="text-green-400 font-semibold mb-2 text-sm">📌 หน้านี้ทำอะไรได้บ้าง?</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs text-gray-300 leading-relaxed">
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">🛰️</span>
+                            <span><strong>ตำแหน่งดาวเทียม:</strong> ดูวงโคจรของดาวเทียม NOAA แบบอนิเมชัน</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">📸</span>
+                            <span><strong>รับภาพ:</strong> กด Capture เพื่อบันทึกภาพจากดาวเทียม</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">📅</span>
+                            <span><strong>เวลาดาวเทียมผ่าน:</strong> เช็คว่าดาวเทียมจะผ่านกี่โมง กี่นาที</span>
+                        </div>
+                        <div class="flex items-start gap-1">
+                            <span class="flex-shrink-0">🖼️</span>
+                            <span><strong>ภาพที่บันทึก:</strong> ดูภาพสภาพอากาศที่ถ่ายจากอวกาศ</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sm:hidden mt-2 p-2 glass-card-dark rounded-xl">
+                    <p class="text-xs text-gray-400">🛰️ วงโคจรดาวเทียม • 📸 กด Capture รับภาพ • 📅 เวลาดาวเทียมผ่าน • 🖼️ ดูภาพที่บันทึก</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Satellite Visualization -->
+            <div class="glass-card-dark p-6 rounded-2xl">
+                <h2 class="text-lg font-semibold mb-4">🛰️ Satellite Position</h2>
+                <div class="relative w-64 h-64 mx-auto mb-6">
+                    <!-- Earth -->
+                    <div class="absolute inset-0 rounded-full bg-gradient-to-br from-blue-500 to-green-500 opacity-30"></div>
+                    <!-- Orbit ring -->
+                    <div class="absolute inset-4 border-2 border-dashed border-green-500/50 rounded-full"></div>
+                    <!-- Satellite -->
+                    <div class="absolute inset-0 satellite-orbit">
+                        <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center shadow-lg shadow-green-500/50">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Capture Progress -->
+                <div id="capture-progress-container" class="hidden">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm text-gray-400">Capturing...</span>
+                        <span id="capture-progress-text" class="text-sm font-mono">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
+                        <div id="capture-progress-bar" class="bg-gradient-to-r from-green-500 to-emerald-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Status -->
+                <div class="mt-6 space-y-3">
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                        <span class="text-sm text-gray-400">Status</span>
+                        <span id="capture-status" class="px-2 py-1 bg-gray-700 rounded text-xs">IDLE</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                        <span class="text-sm text-gray-400">Mode</span>
+                        <span id="capture-mode-badge" class="px-2 py-1 bg-gray-700 rounded text-xs">--</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                        <span class="text-sm text-gray-400">Frequency</span>
+                        <span class="text-green-400 font-mono text-sm">137.9125 MHz</span>
+                    </div>
+                </div>
+
+                <!-- Signal Settings -->
+                <div class="mt-4 space-y-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm font-semibold text-green-400">⚙️ Signal Settings</span>
+                    </div>
+
+                    <!-- PPM -->
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                        <span class="text-sm text-gray-400">PPM Offset</span>
+                        <div class="flex items-center gap-2">
+                            <span id="ppm-value" class="text-green-400 font-mono text-sm">0</span>
+                            <button id="calibrate-btn" class="px-2 py-1 bg-blue-500/20 text-blue-400 rounded text-xs hover:bg-blue-500/30 transition-colors">Calibrate</button>
+                        </div>
+                    </div>
+
+                    <!-- Gain -->
+                    <div class="p-3 bg-gray-800/50 rounded-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm text-gray-400">Gain (dB)</span>
+                            <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer">
+                                <input type="checkbox" id="auto-gain" class="rounded bg-gray-700 border-gray-600 text-green-500 focus:ring-green-500"> Auto
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="range" id="gain-slider" min="0" max="49" value="42" class="w-full h-1.5 bg-gray-700 rounded-full appearance-none cursor-pointer accent-green-500">
+                            <span id="gain-value" class="text-green-400 font-mono text-sm w-8 text-right">42</span>
+                        </div>
+                    </div>
+
+                    <!-- Boost filter -->
+                    <div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-lg">
+                        <div>
+                            <span class="text-sm text-gray-400">Signal Boost</span>
+                            <p class="text-xs text-gray-500">Bandpass filter for weak signals</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="boost-toggle" class="sr-only peer">
+                            <div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:bg-green-500 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+                        </label>
+                    </div>
+
+                    <!-- Save button -->
+                    <button id="save-settings-btn" class="w-full py-2 bg-green-500/20 text-green-400 rounded-lg text-sm font-medium hover:bg-green-500/30 transition-colors">
+                        💾 Save Settings
+                    </button>
+                    <div id="settings-status" class="text-xs text-gray-500 text-center hidden"></div>
+                </div>
+            </div>
+
+            <!-- Pass Predictions -->
+            <div class="lg:col-span-2 glass-card-dark p-6 rounded-2xl">
+                <h2 class="text-lg font-semibold mb-4">📅 Upcoming Passes</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Satellite</th>
+                                <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">AOS (Start)</th>
+                                <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">LOS (End)</th>
+                                <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Duration</th>
+                                <th class="text-left py-3 px-4 text-sm font-medium text-gray-400">Max El</th>
+                            </tr>
+                        </thead>
+                        <tbody id="passes-table">
+                            <tr>
+                                <td colspan="5" class="py-8 text-center text-gray-500">
+                                    Loading pass predictions...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Captured Images -->
+        <div class="glass-card-dark p-6 rounded-2xl mt-6">
+            <h2 class="text-lg font-semibold mb-4">🖼️ Captured Images</h2>
+            <div id="images-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <div class="col-span-full text-center py-8 text-gray-500">
+                    <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <p>No images captured yet</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lightbox Modal -->
+    <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-sm flex items-center justify-center" onclick="closeLightbox()">
+        <button onclick="event.stopPropagation(); closeLightbox()" class="absolute top-4 right-4 w-12 h-12 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white text-3xl transition-colors z-10">&times;</button>
+        <img id="lightbox-img" class="max-w-[95vw] max-h-[90vh] object-contain rounded-lg" src="" alt="Enlarged image" onclick="event.stopPropagation()">
+    </div>
+
+    <script>
+        const socket = io(window.location.origin, { transports: ['polling'] });
+        let isCapturing = false;
+
+        // Socket events
+        socket.on('connect', () => {
+            console.log('Connected');
+        });
+
+        socket.on('noaa_progress', (data) => {
+            const progress = data.progress;
+            document.getElementById('capture-progress-bar').style.width = progress + '%';
+            document.getElementById('capture-progress-text').textContent = progress + '%';
+            document.getElementById('capture-status').textContent = 'CAPTURING';
+            document.getElementById('capture-status').className = 'px-2 py-1 bg-green-500/30 text-green-400 rounded text-xs';
+
+            // Show real/demo mode in status
+            const statusEl = document.getElementById('capture-status');
+            if (data.real_mode) {
+                statusEl.textContent = '📡 CAPTURING';
+                document.getElementById('capture-mode-badge').innerHTML = '📡 REAL';
+                document.getElementById('capture-mode-badge').className = 'px-2 py-1 bg-green-500/30 text-green-400 rounded text-xs';
+            }
+        });
+
+        socket.on('noaa_complete', (data) => {
+            const isReal = data.real_mode;
+            const fileExists = data.file_exists;
+            const fileSize = data.file_size || 0;
+
+            document.getElementById('capture-status').textContent = isReal ? '✅ COMPLETE' : '⚠️ DEMO MODE';
+            document.getElementById('capture-status').className = isReal
+                ? 'px-2 py-1 bg-blue-500/30 text-blue-400 rounded text-xs'
+                : 'px-2 py-1 bg-yellow-500/30 text-yellow-400 rounded text-xs';
+            document.getElementById('capture-btn-text').textContent = 'Start Capture';
+            document.getElementById('capture-mode-badge').innerHTML = isReal ? '📡 REAL' : '🧪 DEMO (no rtl_fm)';
+            document.getElementById('capture-mode-badge').className = isReal
+                ? 'px-2 py-1 bg-green-500/30 text-green-400 rounded text-xs'
+                : 'px-2 py-1 bg-yellow-500/30 text-yellow-400 rounded text-xs';
+            isCapturing = false;
+
+            let alertMsg = data.message;
+            if (isReal) {
+                if (!fileExists) {
+                    alertMsg += '\n\n⚠️ ไม่พบสัญญาณดาวเทียม หรือสัญญาณอ่อนเกินไป';
+                    alertMsg += '\n💡 ตรวจสอบ:';
+                    alertMsg += '\n   - เสาอากาศเชื่อมต่อถูกต้อง';
+                    alertMsg += '\n   - ดาวเทียมกำลังผ่านเหนือหัว (AOS time)';
+                    alertMsg += '\n   - สภาพอากาศ (เมฆ/ฝนอาจบังสัญญาณ)';
+                } else if (fileSize < 2000) {
+                    alertMsg += `\n\n⚠️ ไฟล์รูปภาพขนาดเล็ก (${fileSize} bytes) — อาจเป็นสัญญาณรบกวน`;
+                } else {
+                    alertMsg += `\n✅ รูปภาพขนาด ${(fileSize/1024).toFixed(1)} KB`;
+                }
+            } else {
+                alertMsg += '\n\n💡 โหมดจำลอง: ไม่พบ rtl_fm หรือ noaa_receiver.py';
+                alertMsg += '\n💡 ติดตั้ง rtl_fm: brew install rtl-sdr';
+            }
+            alert(alertMsg);
+            loadImages();
+        });
+
+        // Capture button
+        document.getElementById('capture-btn').addEventListener('click', () => {
+            if (isCapturing) {
+                socket.emit('stop_noaa_capture');
+                document.getElementById('capture-btn-text').textContent = 'Start Capture';
+                document.getElementById('capture-progress-container').classList.add('hidden');
+                isCapturing = false;
+            } else {
+                socket.emit('start_noaa_capture');
+                document.getElementById('capture-btn-text').textContent = 'Stop';
+                document.getElementById('capture-progress-container').classList.remove('hidden');
+                isCapturing = true;
+            }
+        });
+
+        // Load pass predictions
+        async function loadPasses() {
+            try {
+                const response = await fetch('/api/noaa/passes');
+                const passes = await response.json();
+                const tbody = document.getElementById('passes-table');
+
+                if (passes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-gray-500">No upcoming passes</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = passes.map(p => `
+                    <tr class="border-b border-gray-800 hover:bg-gray-800/50 transition-colors">
+                        <td class="py-3 px-4">
+                            <span class="font-medium text-green-400">${p.satellite}</span>
+                        </td>
+                        <td class="py-3 px-4 text-gray-300">${p.aos_formatted}</td>
+                        <td class="py-3 px-4 text-gray-300">${p.los_formatted || '--:--'}</td>
+                        <td class="py-3 px-4 text-gray-300">${p.duration_minutes} min</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs">
+                                ${p.max_elevation}°
+                            </span>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load passes:', error);
+            }
+        }
+
+        // Load captured images
+        async function loadImages() {
+            try {
+                const response = await fetch('/api/noaa/images');
+                const images = await response.json();
+                const grid = document.getElementById('images-grid');
+
+                if (images.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-8 text-gray-500">
+                            <svg class="w-12 h-12 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            <p>No images captured yet</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                grid.innerHTML = images.map(img => {
+                    // Support both Database API (file_path) and filesystem API (path)
+                    const src = img.path || img.file_path || '';
+                    const name = img.filename || (src.split('/').pop()) || 'Unknown';
+                    const id = img.id;
+                    return `
+                    <div class="glass-card p-2 rounded-xl hover:scale-105 transition-transform relative group">
+                        <div class="aspect-square bg-gray-800 rounded-lg overflow-hidden mb-1 cursor-pointer" onclick="openLightbox('${src}')">
+                            <img src="${src}" alt="${name}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<div class=\\'w-full h-full flex items-center justify-center text-gray-500 text-xs\\'>❌</div>'">
+                        </div>
+                        <div class="text-xs text-gray-400 truncate">${name}</div>
+                        <button onclick="deleteImage(${id}, '${src}')" class="absolute top-1 right-1 w-7 h-7 bg-red-500/80 hover:bg-red-500 rounded-lg flex items-center justify-center text-white text-sm opacity-0 group-hover:opacity-100 transition-opacity" title="Delete">🗑️</button>
+                    </div>`;
+                }).join('');
+            } catch (error) {
+                console.error('Failed to load images:', error);
+            }
+        }
+
+        // Lightbox functions
+        function openLightbox(src) {
+            if (!src) return;
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('lightbox').classList.remove('hidden');
+        }
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.add('hidden');
+        }
+        // Close on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeLightbox();
+        });
+
+        // Delete image
+        async function deleteImage(id, src) {
+            if (!confirm('🗑️ Delete this image?')) return;
+            try {
+                const response = await fetch(`/api/noaa/images/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    closeLightbox();
+                    loadImages();
+                } else {
+                    const err = await response.json();
+                    alert('Failed to delete: ' + (err.error || 'Unknown error'));
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            }
+        }
+
+        // ===== Signal Settings =====
+        async function loadSettings() {
+            try {
+                const resp = await fetch('/api/noaa/settings');
+                const cfg = await resp.json();
+                document.getElementById('ppm-value').textContent = cfg.ppm || 0;
+                document.getElementById('gain-slider').value = cfg.gain || 42;
+                document.getElementById('gain-value').textContent = cfg.gain || 42;
+                document.getElementById('auto-gain').checked = cfg.auto_gain || false;
+                document.getElementById('boost-toggle').checked = cfg.boost || false;
+                // Disable slider when auto-gain is on
+                document.getElementById('gain-slider').disabled = cfg.auto_gain || false;
+            } catch(e) {
+                console.error('Failed to load settings:', e);
+            }
+        }
+
+        // Gain slider sync
+        document.getElementById('gain-slider').addEventListener('input', function() {
+            document.getElementById('gain-value').textContent = this.value;
+        });
+
+        // Auto-gain toggle → disable slider
+        document.getElementById('auto-gain').addEventListener('change', function() {
+            document.getElementById('gain-slider').disabled = this.checked;
+        });
+
+        // Calibrate PPM
+        document.getElementById('calibrate-btn').addEventListener('click', async function() {
+            const btn = this;
+            const orig = btn.textContent;
+            btn.textContent = '⏳ Calibrating...';
+            btn.disabled = true;
+            try {
+                const resp = await fetch('/api/noaa/calibrate', { method: 'POST' });
+                const result = await resp.json();
+                if (result.ppm !== undefined) {
+                    document.getElementById('ppm-value').textContent = result.ppm;
+                    showSettingsStatus(`✅ PPM: ${result.ppm}`, 'text-green-400');
+                } else {
+                    showSettingsStatus('❌ Calibration failed', 'text-red-400');
+                }
+            } catch(e) {
+                showSettingsStatus('❌ Error: ' + e.message, 'text-red-400');
+            }
+            btn.textContent = orig;
+            btn.disabled = false;
+        });
+
+        // Save settings
+        document.getElementById('save-settings-btn').addEventListener('click', async function() {
+            const config = {
+                ppm: parseInt(document.getElementById('ppm-value').textContent) || 0,
+                gain: parseInt(document.getElementById('gain-slider').value) || 42,
+                auto_gain: document.getElementById('auto-gain').checked,
+                boost: document.getElementById('boost-toggle').checked,
+            };
+            try {
+                const resp = await fetch('/api/noaa/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(config)
+                });
+                if (resp.ok) {
+                    showSettingsStatus('✅ Settings saved!', 'text-green-400');
+                } else {
+                    showSettingsStatus('❌ Save failed', 'text-red-400');
+                }
+            } catch(e) {
+                showSettingsStatus('❌ Error: ' + e.message, 'text-red-400');
+            }
+        });
+
+        function showSettingsStatus(msg, cls) {
+            const el = document.getElementById('settings-status');
+            el.textContent = msg;
+            el.className = 'text-xs text-center ' + cls;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 3000);
+        }
+
+        // Initialize
+        loadPasses();
+        loadImages();
+        loadSettings();
+
+    </script>
+    <!-- Load tailwind last so it doesn't block page rendering -->
+    <script src="/frontend/tailwind.min.js"></script>
+</body>
+</html>

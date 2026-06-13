@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ประวัติข้อมูล - RTL-SDR Advanced</title>
+    <script src="/frontend/socket.io.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Critical CSS — renders immediately before tailwind loads */
+        body { min-height: 100vh; overflow-x: hidden; margin: 0; color: #fff; background: linear-gradient(135deg, #111827, #1e3a5f, #4a1d96); }
+        .glass-card { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        .glass-card-dark { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(17,24,39,0.4); border: 1px solid rgba(55,65,81,0.5); border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(17,24,39,0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #06b6d4, #2563eb); border-radius: 9999px; }
+    </style>
+    <style>
+        .glass-card { @apply backdrop-blur-xl bg-white/10 border border-white/20 shadow-xl; }
+        .glass-card-dark { @apply backdrop-blur-xl bg-gray-900/40 border border-gray-700/50 shadow-xl; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { @apply bg-gray-900/50 rounded-full; }
+        ::-webkit-scrollbar-thumb { @apply bg-gradient-to-b from-cyan-500 to-blue-600 rounded-full; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 text-white">
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse-slow"></div>
+    </div>
+
+    <div class="relative z-10 container mx-auto px-4 py-4">
+        <header class="mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                    <a href="/" class="p-2 glass-card rounded-xl hover:scale-105 transition-transform">
+                        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                    </a>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">
+                            🗄️ ประวัติข้อมูล (History)
+                        </h1>
+                        <p class="text-gray-400 text-xs sm:text-sm">SQLite Database • บันทึกข้อมูลย้อนหลัง</p>
+                    </div>
+                </div>
+            </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-2 mb-6 overflow-x-auto pb-2">
+            <button onclick="switchTab('aircraft')" id="tab-aircraft" class="tab-btn px-4 py-2 bg-blue-500/30 text-blue-400 rounded-lg text-sm font-medium hover:bg-blue-500/50 transition-colors">
+                ✈️ เครื่องบิน
+            </button>
+            <button onclick="switchTab('noaa')" id="tab-noaa" class="tab-btn px-4 py-2 bg-gray-700 text-gray-400 rounded-lg text-sm font-medium hover:bg-gray-600 transition-colors">
+                🌤️ NOAA
+            </button>
+            <button onclick="switchTab('iss')" id="tab-iss" class="tab-btn px-4 py-2 bg-gray-700 text-gray-400 rounded-lg text-sm font-medium hover:bg-gray-600 transition-colors">
+                🛰️ ISS
+            </button>
+            <button onclick="switchTab('spectrum')" id="tab-spectrum" class="tab-btn px-4 py-2 bg-gray-700 text-gray-400 rounded-lg text-sm font-medium hover:bg-gray-600 transition-colors">
+                📊 Spectrum
+            </button>
+            <button onclick="switchTab('logs')" id="tab-logs" class="tab-btn px-4 py-2 bg-gray-700 text-gray-400 rounded-lg text-sm font-medium hover:bg-gray-600 transition-colors">
+                📝 Logs
+            </button>
+        </div>
+
+        <!-- Stats Card -->
+        <div id="db-stats" class="glass-card-dark p-4 rounded-2xl mb-6">
+            <h2 class="text-lg font-semibold mb-3">📊 สถิติฐานข้อมูล</h2>
+            <div id="stats-content" class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div class="text-center p-3 bg-gray-800/50 rounded-xl">
+                    <div class="text-2xl font-bold text-blue-400" id="stat-aircraft">-</div>
+                    <div class="text-xs text-gray-400">เครื่องบิน</div>
+                </div>
+                <div class="text-center p-3 bg-gray-800/50 rounded-xl">
+                    <div class="text-2xl font-bold text-green-400" id="stat-noaa">-</div>
+                    <div class="text-xs text-gray-400">NOAA</div>
+                </div>
+                <div class="text-center p-3 bg-gray-800/50 rounded-xl">
+                    <div class="text-2xl font-bold text-red-400" id="stat-iss">-</div>
+                    <div class="text-xs text-gray-400">ISS</div>
+                </div>
+                <div class="text-center p-3 bg-gray-800/50 rounded-xl">
+                    <div class="text-2xl font-bold text-purple-400" id="stat-spectrum">-</div>
+                    <div class="text-xs text-gray-400">Spectrum</div>
+                </div>
+                <div class="text-center p-3 bg-gray-800/50 rounded-xl">
+                    <div class="text-2xl font-bold text-yellow-400" id="stat-logs">-</div>
+                    <div class="text-xs text-gray-400">Logs</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <div id="content-area" class="glass-card-dark p-4 rounded-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="content-title" class="text-lg font-semibold">✈️ ประวัติเครื่องบิน</h2>
+                <button onclick="refreshData()" class="px-4 py-2 bg-blue-500/30 text-blue-400 rounded-lg text-sm hover:bg-blue-500/50 transition-colors">
+                    🔄 รีเฟรช
+                </button>
+            </div>
+            <div id="data-table" class="overflow-x-auto">
+                <p class="text-gray-500 text-center py-8">กำลังโหลดข้อมูล...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentTab = 'aircraft';
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/db/stats');
+                if (!response.ok) throw new Error('DB not available');
+                const stats = await response.json();
+
+                document.getElementById('stat-aircraft').textContent = stats.aircraft || 0;
+                document.getElementById('stat-noaa').textContent = stats.noaa_captures || 0;
+                document.getElementById('stat-iss').textContent = stats.iss_passes || 0;
+                document.getElementById('stat-spectrum').textContent = stats.spectrum_snapshots || 0;
+                document.getElementById('stat-logs').textContent = stats.system_logs || 0;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+                document.getElementById('db-stats').innerHTML = '<p class="text-red-400 text-center">⚠️ ฐานข้อมูลไม่พร้อมใช้งาน</p>';
+            }
+        }
+
+        async function loadAircraft() {
+            try {
+                const response = await fetch('/api/aircraft/history?hours=24&limit=50');
+                if (!response.ok) throw new Error('Failed to load');
+                const data = await response.json();
+
+                if (data.error) {
+                    document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">${data.error}</p>`;
+                    return;
+                }
+
+                if (data.length === 0) {
+                    document.getElementById('data-table').innerHTML = '<p class="text-gray-500 text-center py-8">ไม่มีข้อมูลเครื่องบินในฐานข้อมูล</p>';
+                    return;
+                }
+
+                const html = `
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="text-left py-2 px-3 text-gray-400">เวลา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">เที่ยวบิน</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ICAO</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ความสูง</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ความเร็ว</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ทิศทาง</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.map(row => `
+                                <tr class="border-b border-gray-800 hover:bg-gray-800/50">
+                                    <td class="py-2 px-3 text-gray-300">${new Date(row.timestamp).toLocaleString('th-TH')}</td>
+                                    <td class="py-2 px-3 text-blue-400 font-medium">${row.flight || '-'}</td>
+                                    <td class="py-2 px-3 text-gray-400 font-mono">${row.icao}</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.altitude?.toLocaleString() || '-'} ft</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.speed || '-'} kt</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.heading || '-'}°</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('data-table').innerHTML = html;
+            } catch (error) {
+                document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">❌ ${error.message}</p>`;
+            }
+        }
+
+        async function loadNOAA() {
+            try {
+                const response = await fetch('/api/noaa/captures?limit=50');
+                if (!response.ok) throw new Error('Failed to load');
+                const data = await response.json();
+
+                if (data.error) {
+                    document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">${data.error}</p>`;
+                    return;
+                }
+
+                if (data.length === 0) {
+                    document.getElementById('data-table').innerHTML = '<p class="text-gray-500 text-center py-8">ไม่มีข้อมูล NOAA ในฐานข้อมูล</p>';
+                    return;
+                }
+
+                const html = `
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="text-left py-2 px-3 text-gray-400">เวลา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ดาวเทียม</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ความถี่</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ระยะเวลา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">มุมสูงสุด</th>
+                                <th class="text-left py-2 px-3 text-gray-400">สถานะ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.map(row => `
+                                <tr class="border-b border-gray-800 hover:bg-gray-800/50">
+                                    <td class="py-2 px-3 text-gray-300">${new Date(row.timestamp).toLocaleString('th-TH')}</td>
+                                    <td class="py-2 px-3 text-green-400 font-medium">${row.satellite}</td>
+                                    <td class="py-2 px-3 text-gray-300 font-mono">${row.frequency} Hz</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.duration || '-'} sec</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.max_elevation || '-'}°</td>
+                                    <td class="py-2 px-3">
+                                        <span class="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs">${row.status}</span>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('data-table').innerHTML = html;
+            } catch (error) {
+                document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">❌ ${error.message}</p>`;
+            }
+        }
+
+        async function loadISS() {
+            try {
+                const response = await fetch('/api/iss/history?limit=50');
+                if (!response.ok) throw new Error('Failed to load');
+                const data = await response.json();
+
+                if (data.error) {
+                    document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">${data.error}</p>`;
+                    return;
+                }
+
+                if (data.length === 0) {
+                    document.getElementById('data-table').innerHTML = '<p class="text-gray-500 text-center py-8">ไม่มีข้อมูล ISS ในฐานข้อมูล</p>';
+                    return;
+                }
+
+                const html = `
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="text-left py-2 px-3 text-gray-400">เวลา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">AOS</th>
+                                <th class="text-left py-2 px-3 text-gray-400">LOS</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ระยะเวลา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">มุมสูงสุด</th>
+                                <th class="text-left py-2 px-3 text-gray-400">มองเห็น</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.map(row => `
+                                <tr class="border-b border-gray-800 hover:bg-gray-800/50">
+                                    <td class="py-2 px-3 text-gray-300">${new Date(row.timestamp).toLocaleString('th-TH')}</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.aos_time ? new Date(row.aos_time).toLocaleString('th-TH') : '-'}</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.los_time ? new Date(row.los_time).toLocaleString('th-TH') : '-'}</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.duration || '-'} sec</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.max_elevation || '-'}°</td>
+                                    <td class="py-2 px-3">
+                                        ${row.visible
+                                            ? '<span class="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs">✅ ใช่</span>'
+                                            : '<span class="px-2 py-1 bg-gray-700 text-gray-400 rounded text-xs">❌ ไม่</span>'
+                                        }
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('data-table').innerHTML = html;
+            } catch (error) {
+                document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">❌ ${error.message}</p>`;
+            }
+        }
+
+        async function loadSpectrum() {
+            try {
+                const response = await fetch('/api/spectrum/history?hours=24&limit=50');
+                if (!response.ok) throw new Error('Failed to load');
+                const data = await response.json();
+
+                if (data.error) {
+                    document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">${data.error}</p>`;
+                    return;
+                }
+
+                if (data.length === 0) {
+                    document.getElementById('data-table').innerHTML = '<p class="text-gray-500 text-center py-8">ไม่มีข้อมูล Spectrum ในฐานข้อมูล</p>';
+                    return;
+                }
+
+                const html = `
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="text-left py-2 px-3 text-gray-400">เวลา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ความถี่กลาง</th>
+                                <th class="text-left py-2 px-3 text-gray-400">Sample Rate</th>
+                                <th class="text-left py-2 px-3 text-gray-400">Peak Freq</th>
+                                <th class="text-left py-2 px-3 text-gray-400">Peak Power</th>
+                                <th class="text-left py-2 px-3 text-gray-400">SNR</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.map(row => `
+                                <tr class="border-b border-gray-800 hover:bg-gray-800/50">
+                                    <td class="py-2 px-3 text-gray-300">${new Date(row.timestamp).toLocaleString('th-TH')}</td>
+                                    <td class="py-2 px-3 text-purple-400 font-mono">${(row.center_freq / 1e6).toFixed(3)} MHz</td>
+                                    <td class="py-2 px-3 text-gray-300 font-mono">${(row.sample_rate / 1e6).toFixed(3)} MS/s</td>
+                                    <td class="py-2 px-3 text-gray-300 font-mono">${row.peak_freq?.toFixed(3) || '-'} MHz</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.peak_power?.toFixed(1) || '-'} dB</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.snr?.toFixed(1) || '-'} dB</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('data-table').innerHTML = html;
+            } catch (error) {
+                document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">❌ ${error.message}</p>`;
+            }
+        }
+
+        async function loadLogs() {
+            try {
+                const response = await fetch('/api/db/logs?hours=24&limit=50');
+                if (!response.ok) throw new Error('Failed to load');
+                const data = await response.json();
+
+                if (data.error) {
+                    document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">${data.error}</p>`;
+                    return;
+                }
+
+                if (data.length === 0) {
+                    document.getElementById('data-table').innerHTML = '<p class="text-gray-500 text-center py-8">ไม่มีข้อมูล Logs ในฐานข้อมูล</p>';
+                    return;
+                }
+
+                const levelColors = {
+                    'info': 'text-blue-400',
+                    'success': 'text-green-400',
+                    'warning': 'text-yellow-400',
+                    'error': 'text-red-400'
+                };
+
+                const html = `
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="text-left py-2 px-3 text-gray-400">เวลา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ระดับ</th>
+                                <th class="text-left py-2 px-3 text-gray-400">แหล่งที่มา</th>
+                                <th class="text-left py-2 px-3 text-gray-400">ข้อความ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.map(row => `
+                                <tr class="border-b border-gray-800 hover:bg-gray-800/50">
+                                    <td class="py-2 px-3 text-gray-300">${new Date(row.timestamp).toLocaleString('th-TH')}</td>
+                                    <td class="py-2 px-3">
+                                        <span class="${levelColors[row.level] || 'text-gray-400'} font-medium">${row.level}</span>
+                                    </td>
+                                    <td class="py-2 px-3 text-gray-400">${row.source}</td>
+                                    <td class="py-2 px-3 text-gray-300">${row.message}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('data-table').innerHTML = html;
+            } catch (error) {
+                document.getElementById('data-table').innerHTML = `<p class="text-red-400 text-center">❌ ${error.message}</p>`;
+            }
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+
+            // Update button styles
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn px-4 py-2 bg-gray-700 text-gray-400 rounded-lg text-sm font-medium hover:bg-gray-600 transition-colors';
+            });
+            document.getElementById(`tab-${tab}`).className = 'tab-btn px-4 py-2 bg-blue-500/30 text-blue-400 rounded-lg text-sm font-medium hover:bg-blue-500/50 transition-colors';
+
+            // Update title
+            const titles = {
+                'aircraft': '✈️ ประวัติเครื่องบิน',
+                'noaa': '🌤️ ประวัติ NOAA',
+                'iss': '🛰️ ประวัติ ISS',
+                'spectrum': '📊 ประวัติ Spectrum',
+                'logs': '📝 ประวัติ Logs'
+            };
+            document.getElementById('content-title').textContent = titles[tab];
+
+            refreshData();
+        }
+
+        function refreshData() {
+            document.getElementById('data-table').innerHTML = '<p class="text-gray-500 text-center py-8">กำลังโหลดข้อมูล...</p>';
+
+            switch(currentTab) {
+                case 'aircraft': loadAircraft(); break;
+                case 'noaa': loadNOAA(); break;
+                case 'iss': loadISS(); break;
+                case 'spectrum': loadSpectrum(); break;
+                case 'logs': loadLogs(); break;
+            }
+        }
+
+        // Initialize
+        loadStats();
+        refreshData();
+
+        // Auto refresh every 30 seconds
+        setInterval(() => {
+            loadStats();
+            refreshData();
+        }, 30000);
+
+    </script>
+    <!-- Load tailwind last so it doesn't block page rendering -->
+    <script src="/frontend/tailwind.min.js"></script>
+</body>
+</html>
