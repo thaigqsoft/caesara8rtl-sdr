@@ -2,7 +2,7 @@
 
 **พัฒนาโดย แพรวา (Praewa) - AI Assistant**
 
-ระบบดักจับสัญญาณเครื่ องบิน (ADS-B), เรื อ (AIS), ดาวเทียมพยากรณ ์อากาศ (NOAA) และ ISS แบบครบวงจร พร้ อม Web UI ทันสมัย รองรั บมือถื อ
+ระบบดักจับสัญญาณเครื่องบิน (ADS-B), เรือ (AIS), ดาวเทียมพยากรณ์อากาศ (NOAA) และ ISS แบบครบวงจร พร้อม Web UI ทันสมัย รองรับมือถือ
 
 ![ADS-B](https://img.shields.io/badge/ADS--B-1090MHz-3498db?style=flat-square)
 ![NOAA](https://img.shields.io/badge/NOAA-137MHz-27ae60?style=flat-square)
@@ -13,111 +13,111 @@
 
 ---
 
-## 🎯 ฟีเจอร ์หลั ก
+## 🎯 ฟีเจอร์หลัก
 
-| ฟีเจอร ์ | คำอธิบาย | สถานะ |
+| ฟีเจอร์ | คำอธิบาย | สถานะ |
 |---------|----------|-------|
-| ✈️ **ADS-B Aircraft Tracking** | ดักจ ับสั ญญาณเครื่ องบิ น แสดงบนแผนที ่ Real-time พร้ อมเส้ นทางบิ น | ✅ พร้ อมใช ้ |
-| 🚢 **AIS Ship Tracking** | ติ ดตามเรื อในอ่ าวไทยและอันดามั น แสดงเส้ นทางและปลายทาง | ✅ พร้ อมใช ้ |
-| 📻 **ACARS Decoding** | อ่ านข้ อความจากเครื่ องบิ นสื ่อสารกั บภาคพื้ น (131.550 MHz) | ✅ พร้ อมใช ้ |
-| 🌤️ **NOAA Satellite Images** | รั บภาพดาวเที ยมพยากรณ ์อากาศ พร้ อมตารางเวลาผ่ าน | ✅ พร้ อมใช ้ |
-| 🛰️ **ISS Tracker** | ติ ดตามสถานี อวกาศนานาชาต ิ รู้ เวลาผ่ านเหนื อหั ว + Telegram Alerts | ✅ พร้ อมใช ้ |
-| 📊 **Live Spectrum** | วิ เคราะห ์สเปกตรั มแบบ Real-time 20 FPS | ✅ พร้ อมใช ้ |
-| 📱 **Mobile-First UI** | รองรั บทุ กขนาดหน้ าจอ ตั้ งแต่มื อถื อจนถึ ง Desktop | ✅ พร้ อมใช ้ |
-| 🗄️ **SQLite Database** | บันทึ กข้ อมู ลทุ กระบบลงฐานข้ อมู ล พร้ อมดู ประวั ติ ย้ อนหลั ง | ✅ พร้ อมใช ้ |
-| 🔔 **Telegram Notifications** | แจ้ งเตื อน ISS, เรื อเข้ าท่ า, เครื่ องบิ นพิ เศษ | ✅ พร้ อมใช ้ |
+| ✈️ **ADS-B Aircraft Tracking** | ดักจับสัญญาณเครื่องบิน แสดงบนแผนที่ Real-time พร้อมเส้นทางบิน | ✅ พร้อมใช้ |
+| 🚢 **AIS Ship Tracking** | ติดตามเรือในอ่าวไทยและอันดามัน แสดงเส้นทางและปลายทาง | ✅ พร้อมใช้ |
+| 📻 **ACARS Decoding** | อ่านข้อความจากเครื่องบินสื่อสารกับภาคพื้น (131.550 MHz) | ✅ พร้อมใช้ |
+| 🌤️ **NOAA Satellite Images** | รับภาพดาวเทียมพยากรณ์อากาศ พร้อมตารางเวลาผ่าน | ✅ พร้อมใช้ |
+| 🛰️ **ISS Tracker** | ติดตามสถานีอวกาศนานาชาติ รู้เวลาผ่านเหนือหัว + Telegram Alerts | ✅ พร้อมใช้ |
+| 📊 **Live Spectrum** | วิเคราะห์สเปกตรัมแบบ Real-time 20 FPS | ✅ พร้อมใช้ |
+| 📱 **Mobile-First UI** | รองรับทุกขนาดหน้าจอ ตั้งแต่มือถือจนถึง Desktop | ✅ พร้อมใช้ |
+| 🗄️ **SQLite Database** | บันทึกข้อมูลทุกระบบลงฐานข้อมูล พร้อมดูประวัติย้อนหลัง | ✅ พร้อมใช้ |
+| 🔔 **Telegram Notifications** | แจ้งเตือน ISS, เรือเข้าท่า, เครื่องบินพิเศษ | ✅ พร้อมใช้ |
 
 ---
 
-## 📡 อ ุปกรณ ์ที ่ต ้องการ
+## 📡 อุปกรณ์ที่ต้องการ
 
-### 🎯 ขั้ นตํ ่า (สำหรั บผู ้เริ ่มต ้น)
+### 🎯 ขั้นต่ำ (สำหรับผู้เริ่มต้น)
 
-| อ ุปกรณ ์ | ราคาประมาณ | ความสำคั ญ |
+| อุปกรณ์ | ราคาประมาณ | ความสำคัญ |
 |---------|-----------|-----------|
-| **RTL-SDR Dongle V3/V4** | 800-1,500 บาท | ⭐⭐⭐ จำเป็ น |
-| **สายอากาศ Dipole 1090 MHz** | 300-600 บาท | ⭐⭐⭐ จำเป็ น |
-| **สายนำ สั ญญาณ RG-58** | 150-300 บาท | ⭐⭐ แนะนำ |
+| **RTL-SDR Dongle V3/V4** | 800-1,500 บาท | ⭐⭐⭐ จำเป็น |
+| **สายอากาศ Dipole 1090 MHz** | 300-600 บาท | ⭐⭐⭐ จำเป็น |
+| **สายนำสัญญาณ RG-58** | 150-300 บาท | ⭐⭐ แนะนำ |
 | **รวม** | **~1,500-2,500 บาท** | |
 
-**เหมาะสำหรั บ:** ทดลองเล่ น ADS-B, รั บสั ญญาณเครื่ องบิ นพื้ นฐาน
+**เหมาะสำหรับ:** ทดลองเล่น ADS-B, รับสัญญาณเครื่องบินพื้นฐาน
 
 ---
 
-### 🎯 ชุ ดกลาง (แนะนำ)
+### 🎯 ชุดกลาง (แนะนำ)
 
-| อ ุปกรณ ์ | ราคาประมาณ | ความสำคั ญ |
+| อุปกรณ์ | ราคาประมาณ | ความสำคัญ |
 |---------|-----------|-----------|
-| **RTL-SDR Blog V3/V4** | 1,200-1,800 บาท | ⭐⭐⭐ จำเป็ น |
-| **สายอากาศ QFH 137 MHz** (สำหรั บ NOAA) | 1,000-1,800 บาท | ⭐⭐⭐ จำเป็ น |
-| **สายอากาศ Yagi 1090 MHz** (สำหรั บ ADS-B) | 800-1,500 บาท | ⭐⭐ แนะนำ |
+| **RTL-SDR Blog V3/V4** | 1,200-1,800 บาท | ⭐⭐⭐ จำเป็น |
+| **สายอากาศ QFH 137 MHz** (สำหรับ NOAA) | 1,000-1,800 บาท | ⭐⭐⭐ จำเป็น |
+| **สายอากาศ Yagi 1090 MHz** (สำหรับ ADS-B) | 800-1,500 บาท | ⭐⭐ แนะนำ |
 | **LNA (Low Noise Amplifier)** | 600-1,200 บาท | ⭐⭐ แนะนำ |
 | **สาย Low Loss + Connector** | 300-500 บาท | ⭐⭐ แนะนำ |
 | **รวม** | **~4,000-6,000 บาท** | |
 
-**เหมาะสำหรั บ:** รั บสั ญญาณ NOAA, ADS-B, AIS ได้อย่ างมี ประสิ ทธ ิภาพ
+**เหมาะสำหรับ:** รับสัญญาณ NOAA, ADS-B, AIS ได้อย่างมีประสิทธิภาพ
 
 ---
 
-### 🎯 ชุ ดมื ออาชี พ
+### 🎯 ชุดมืออาชีพ
 
-| อ ุปกรณ ์ | ราคาประมาณ | ความสำคั ญ |
+| อุปกรณ์ | ราคาประมาณ | ความสำคัญ |
 |---------|-----------|-----------|
-| **Airspy Mini / SDRplay RSP1A** | 4,500-8,000 บาท | ⭐⭐⭐ จำเป็ น |
-| **สายอากาศ Outdoor 1090 MHz** | 2,500-4,000 บาท | ⭐⭐⭐ จำเป็ น |
-| **สายอากาศ QFH 137 MHz แบบมื ออาชี พ** | 2,000-3,500 บาท | ⭐⭐⭐ จำเป็ น |
+| **Airspy Mini / SDRplay RSP1A** | 4,500-8,000 บาท | ⭐⭐⭐ จำเป็น |
+| **สายอากาศ Outdoor 1090 MHz** | 2,500-4,000 บาท | ⭐⭐⭐ จำเป็น |
+| **สายอากาศ QFH 137 MHz แบบมืออาชีพ** | 2,000-3,500 บาท | ⭐⭐⭐ จำเป็น |
 | **LNA + Bandpass Filter** | 1,500-2,500 บาท | ⭐⭐ แนะนำ |
 | **สาย Heliax + Connector** | 1,500-3,000 บาท | ⭐⭐ แนะนำ |
 | **รวม** | **~12,000-20,000+ บาท** | |
 
-**เหมาะสำหรั บ:** ใช ้ จริ งจั ง, รั บสั ญญาณไกล, คุ ณภาพสู งสุ ด
+**เหมาะสำหรับ:** ใช้จริงจัง, รับสัญญาณไกล, คุณภาพสูงสุด
 
 ---
 
-## 🛒 แหล่ งซื้ อ ุปกรณ ์ (ประเทศไทย)
+## 🛒 แหล่งซื้ออุปกรณ์ (ประเทศไทย)
 
-### 🇹🇭 ร้ านในประเทศ
+### 🇹🇭 ร้านในประเทศ
 
-| ร้ าน | สิ นค้ า | Website |
+| ร้าน | สินค้า | Website |
 |------|--------|---------|
-| **ThaiEasyElec** | RTL-SDR, อ ุปกรณ ์อิ เล็กทรอนิ กส ์ | [thaieasyelec.com](https://thaieasyelec.com) |
+| **ThaiEasyElec** | RTL-SDR, อุปกรณ์อิเล็กทรอนิกส์ | [thaieasyelec.com](https://thaieasyelec.com) |
 | **NPE Thailand** | Arduino, Sensor, RTL-SDR | [npethailand.com](https://npethailand.com) |
-| **RoboLand** | อ ุปกรณ ์ IoT, สายอากาศ | [roboland.co.th](https://roboland.co.th) |
+| **RoboLand** | อุปกรณ์ IoT, สายอากาศ | [roboland.co.th](https://roboland.co.th) |
 | **AliExpress Thailand** | RTL-SDR Blog V3/V4, สายอากาศ | [aliexpress.com](https://aliexpress.com) |
-| **Shopee/Lazada** | RTL-SDR, อ ุปกรณ ์วิ ทยุ สมั ครเล่ น | [shopee.co.th](https://shopee.co.th) |
+| **Shopee/Lazada** | RTL-SDR, อุปกรณ์วิทยุสมัครเล่น | [shopee.co.th](https://shopee.co.th) |
 
-### 🌐 ร้ านต่ างประเทศ
+### 🌐 ร้านต่างประเทศ
 
-| ร้ าน | สิ นค้ า | Website |
+| ร้าน | สินค้า | Website |
 |------|--------|---------|
 | **RTL-SDR.com** | RTL-SDR Blog V3, V4 (Official) | [rtl-sdr.com](https://www.rtl-sdr.com) |
 | **Amazon** | RTL-SDR, สายอากาศ, LNA | [amazon.com](https://amazon.com) |
-| **eBay** | อ ุปกรณ ์มื อสอง, ราคาประหยั ด | [ebay.com](https://ebay.com) |
+| **eBay** | อุปกรณ์มือสอง, ราคาประหยัด | [ebay.com](https://ebay.com) |
 | **Nooelec** | LNA, Filter, สายอากาศ | [nooelec.com](https://nooelec.com) |
 
 ---
 
-## 🚀 การติ ดตั้ งและการใช ้งาน
+## 🚀 การติดตั้งและการใช้งาน
 
-### ▶️ เริ ่ มระบบ (Start)
+### ▶️ เริ่มระบบ (Start)
 
 ```bash
 cd /Users/yim/rtl-sdr-advanced
 
-# วิ ธี ที ่ 1: ใช ้ Script (แนะนำ)
+# วิธีที่ 1: ใช้ Script (แนะนำ)
 ./scripts/start-all.sh
 
-# วิ ธี ที ่ 2: รันด ้วยตนเอง
+# วิธีที่ 2: รันด้วยตนเอง
 cd backend
 source venv/bin/activate
 python3 app.py --port 8080
 ```
 
-**ผลลั พธ ์ที ่ควรเห็ น:**
+**ผลลัพธ์ที่ควรเห็น:**
 ```
 🛰️  ==================================================
 🛰️   RTL-SDR Advanced - Aircraft & Satellite Tracking
-🛰️   พั ฒนาโดย แพรวา (Praewa) - AI Assistant
+🛰️   พัฒนาโดย แพรวา (Praewa) - AI Assistant
 🛰️  ==================================================
 
 🔍 Detecting RTL-SDR device...
@@ -131,14 +131,14 @@ python3 app.py --port 8080
 ==================================================
 ```
 
-### ⏹️ หยุ ดระบบ (Stop)
+### ⏹️ หยุดระบบ (Stop)
 
 ```bash
 cd /Users/yim/rtl-sdr-advanced
 ./scripts/stop.sh
 ```
 
-### 🔄 รี สตาร ์ 트ระบบ (Restart)
+### 🔄 รีสตาร์ทระบบ (Restart)
 
 ```bash
 cd /Users/yim/rtl-sdr-advanced
@@ -150,93 +150,93 @@ sleep 2
 ### 📋 ตรวจสอบสถานะ
 
 ```bash
-# เช็ คว่ าระบบรันอยู่ หรื อไม่
+# เช็คว่าระบบรันอยู่หรือไม่
 curl -s http://localhost:8080/api/state | python3 -m json.tool
 
 # ดู log แบบ Real-time
 tail -f /Users/yim/rtl-sdr-advanced/server.log
 
-# เช็ ค process ที ่ร ันอยู่
+# เช็ค process ที่รันอยู่
 ps aux | grep "python3.*app.py"
 ```
 
 ---
 
-## 🌐 การเข ้าถึ ง Web UI
+## 🌐 การเข้าถึง Web UI
 
-### จากเครื่ องเดี ยวกั น
+### จากเครื่องเดียวกัน
 
-| หน้ า | URL | คำอธิบาย |
+| หน้า | URL | คำอธิบาย |
 |------|-----|----------|
-| 🏠 **Dashboard** | http://localhost:8080/ | หน้ าหลั ก แสดงสถานะทุ กระบบ (3D Cards) |
-| ✈️ **ADS-B** | http://localhost:8080/ads-b | แผนที ่เครื่ องบิ น + รายการ + เส้ นทางบิ น |
-| 🚢 **AIS** | http://localhost:8080/ais | แผนที ่เรื อ + ตาราง + สถิ ติ |
-| 📻 **ACARS** | http://localhost:8080/acars | ข้ อความจากเครื่ องบิ น (131.55 MHz) |
-| 🌤️ **NOAA** | http://localhost:8080/noaa | วงโคจรดาวเที ยม + ตารางผ่ าน |
-| 🛰️ **ISS** | http://localhost:8080/iss | ตำแหน่ ง ISS + เวลาผ่ าน |
-| 📊 **Spectrum** | http://localhost:8080/spectrum | กราฟ FFT + ปรั บความถี ่ |
+| 🏠 **Dashboard** | http://localhost:8080/ | หน้าหลัก แสดงสถานะทุกระบบ (3D Cards) |
+| ✈️ **ADS-B** | http://localhost:8080/ads-b | แผนที่เครื่องบิน + รายการ + เส้นทางบิน |
+| 🚢 **AIS** | http://localhost:8080/ais | แผนที่เรือ + ตาราง + สถิติ |
+| 📻 **ACARS** | http://localhost:8080/acars | ข้อความจากเครื่องบิน (131.55 MHz) |
+| 🌤️ **NOAA** | http://localhost:8080/noaa | วงโคจรดาวเทียม + ตารางผ่าน |
+| 🛰️ **ISS** | http://localhost:8080/iss | ตำแหน่ง ISS + เวลาผ่าน |
+| 📊 **Spectrum** | http://localhost:8080/spectrum | กราฟ FFT + ปรับความถี่ |
 
-### จากวง LAN (อ ุปกรณ ์อื ่ น)
+### จากวง LAN (อุปกรณ์อื่น)
 
 ```
 http://192.168.161.160:8080/
 ```
 
-> 💡 **หมายเหต ุ:** IP อาจเปลี ่ยนแปลงตามเครื อข่ าย ตรวจสอบ IP จริ งจาก output ตอน start server
+> 💡 **หมายเหตุ:** IP อาจเปลี่ยนแปลงตามเครือข่าย ตรวจสอบ IP จริงจาก output ตอน start server
 
 ---
 
-## 📱 รองรั บมื อถื อ (Mobile-First)
+## 📱 รองรับมือถือ (Mobile-First)
 
 ### การออกแบบ Responsive
 
-| ขนาดหน้ าจอ | การแสดงผล |
+| ขนาดหน้าจอ | การแสดงผล |
 |-----------|----------|
-| **Desktop** (> 1024px) | แสดง Sidebar + แผนที ่เต็ มจอ |
-| **Tablet** (768-1024px) | แสดง Grid 2 คอลั มน์ |
-| **Mobile** (< 768px) | แสดงแบบ Single Column + คำอธิบายสั้ น |
+| **Desktop** (> 1024px) | แสดง Sidebar + แผนที่เต็มจอ |
+| **Tablet** (768-1024px) | แสดง Grid 2 คอลัมน์ |
+| **Mobile** (< 768px) | แสดงแบบ Single Column + คำอธิบายสั้น |
 
 ---
 
-## 📦 การติ ดตั้ งสายอากาศ
+## 📦 การติดตั้งสายอากาศ
 
-### 📍 พิกัดเสาอากาศ (อ้ างอิ ง)
+### 📍 พิกัดเสาอากาศ (อ้างอิง)
 
 ```
 📍 ประเทศไทย - กรุงเทพมหานคร
 🌐 Latitude: 13.7563° N
 🌐 Longitude: 100.5018° E
-🏢 ตั้ งอยู่ : กรุงเทพฯ และปริ มณฑล
+🏢 ตั้งอยู่ : กรุงเทพฯ และปริมณฑล
 ```
 
-> 💡 **หมายเหต ุ:** พิกัดนี ้ใช ้ในการคำนวณวงโคจรดาวเที ยม (NOAA, ISS) และการทำนายเวลาผ่ าน
+> 💡 **หมายเหตุ:** พิกัดนี้ใช้ในการคำนวณวงโคจรดาวเทียม (NOAA, ISS) และการทำนายเวลาผ่าน
 
-### 📍 ตำแหน่ งแนะนำ
+### 📍 ตำแหน่งแนะนำ
 
 ```
-✅ บนดาดฟ้ า - สู งสุ ด
-✅ กล้ าหน้ าต่ าง - กรณี อยู่ ในตั ก
-✅ ห่ างจากอ ุปกรณ ์อิ เล็กทรอนิ กส ์ - ลดสั ญญาณรบกวน
+✅ บนดาดฟ้า - สูงสุด
+✅ กล้าหน้าต่าง - กรณีอยู่ในตึก
+✅ ห่างจากอุปกรณ์อิเล็กทรอนิกส์ - ลดสัญญาณรบกวน
 ```
 
-### 🔧 การติ ดตั้ ง
+### 🔧 การติดตั้ง
 
 ```bash
-1. ต่ อสายอากาศกั บ RTL-SDR
-2. ต่ อ RTL-SDR กั บ USB Port
-3. ตรวจสอบการเชื ่อมต่ อ:
+1. ต่อสายอากาศกับ RTL-SDR
+2. ต่อ RTL-SDR กับ USB Port
+3. ตรวจสอบการเชื่อมต่อ:
    lsusb | grep RTL    # Linux
    system_profiler SPUSBDataType | grep RTL  # macOS
 ```
 
 ---
 
-## 🔧 แก ้ไขปั ญหา (Troubleshooting)
+## 🔧 แก้ไขปัญหา (Troubleshooting)
 
 ### ❌ Device not found
 
 ```bash
-# macOS: ใช ้งานได ้เลย
+# macOS: ใช้งานได้เลย
 # Linux: Blacklist kernel driver
 sudo modprobe -r dvb_usb_rtl28xxu
 ```
@@ -244,31 +244,31 @@ sudo modprobe -r dvb_usb_rtl28xxu
 ### ❌ Port already in use
 
 ```bash
-# หา process ที ่ใช ้ port 8080
+# หา process ที่ใช้ port 8080
 lsof -i :8080
 
-# หยุ ด process
+# หยุด process
 kill -9 <PID>
 
-# หรื อใช ้ port อื ่ น
+# หรือใช้ port อื่น
 python3 app.py --port 3000
 ```
 
-### ❌ ไม่ พบเครื่ องบิ น
+### ❌ ไม่พบเครื่องบิน
 
 - ตรวจสอบสายอากาศ
-- ปรั บ Gain (40-50 dB)
-- ติ ดสายอากาศบนที ่สู ง
+- ปรับ Gain (40-50 dB)
+- ติดสายอากาศบนที่สูง
 
 ### ❌ CORS Error
 
 ```bash
-# ตรวจสอบว่ าเข ้าเว็ บถู ก URL
-# ถ ้ารั นที ่ port 8080 ต ้องเข ้า http://localhost:8080
-# ไม่ ใช ้ http://localhost:5000
+# ตรวจสอบว่าเข้าเว็บถูก URL
+# ถ้ารันที่ port 8080 ต้องเข้า http://localhost:8080
+# ไม่ใช้ http://localhost:5000
 ```
 
-### ❌ Telegram ไม่ ส่ งแจ ้งเตื อน
+### ❌ Telegram ไม่ส่งแจ้งเตือน
 
 ```bash
 # ตรวจสอบ Token และ Chat ID
@@ -279,15 +279,15 @@ TELEGRAM_CHAT_ID = "your_chat_id"
 
 ---
 
-## 🗺️ เวดู ตำแหน่ งดาวเที ยม/เครื่ องบิ น
+## 🗺️ เว็บดูตำแหน่งดาวเทียม/เครื่องบิน
 
-| เวดู | ใช ้ดู |
+| เว็บดู | ใช้ดู |
 |------|------|
-| https://www.flightradar24.com | เครื่ องบิ นจริ ง |
-| https://www.n2yo.com | ดาวเที ยมทั้ งหมด |
+| https://www.flightradar24.com | เครื่องบินจริง |
+| https://www.n2yo.com | ดาวเทียมทั้งหมด |
 | https://satellitemap.space | NOAA/Meteor pass |
-| https://www.heavens-above.com | ISS, ดาวเที ยม |
-| https://www.marinetraffic.com | เรื อจริ ง (AIS) |
+| https://www.heavens-above.com | ISS, ดาวเทียม |
+| https://www.marinetraffic.com | เรือจริง (AIS) |
 
 ---
 
@@ -295,30 +295,30 @@ TELEGRAM_CHAT_ID = "your_chat_id"
 
 | Method | Endpoint | คำอธิบาย |
 |--------|----------|----------|
-| `GET` | `/` | หน้ า Dashboard (HTML) |
-| `GET` | `/ads-b` | หน้ า ADS-B (HTML) |
-| `GET` | `/ais` | หน้ า AIS (HTML) |
-| `GET` | `/acars` | หน้ า ACARS (HTML) |
-| `GET` | `/noaa` | หน้ า NOAA (HTML) |
-| `GET` | `/iss` | หน้ า ISS (HTML) |
-| `GET` | `/spectrum` | หน้ า Spectrum (HTML) |
-| `GET` | `/api/device` | ข้ อมู ลอ ุปกรณ ์ RTL-SDR |
-| `GET` | `/api/state` | สถานะระบบทั้ งหมด |
-| `GET` | `/api/aircraft` | รายการเครื่ องบิ น |
-| `GET` | `/api/ais/ships` | รายการเรื อ |
-| `GET` | `/api/acars/messages` | ข้ อความ ACARS |
-| `GET` | `/api/noaa/passes` | เวลาดาวเที ยม NOAA ผ่ าน |
-| `GET` | `/api/iss/passes` | เวลาดาวเที ยม ISS ผ่ าน |
-| `POST` | `/api/telegram/test` | ทดสอบส่ ง Telegram |
-| `POST` | `/api/ads-b/start` | เริ ่ มรั บสั ญญาณ ADS-B |
-| `POST` | `/api/ads-b/stop` | หยุ ดรั บสั ญญาณ |
-| `POST` | `/api/noaa/capture` | เริ ่ มรั บสั ญญาณดาวเที ยม |
-| `POST` | `/api/spectrum/start` | เริ ่ ม Spectrum Analyzer |
-| `POST` | `/api/spectrum/stop` | หยุ ด Spectrum Analyzer |
+| `GET` | `/` | หน้า Dashboard (HTML) |
+| `GET` | `/ads-b` | หน้า ADS-B (HTML) |
+| `GET` | `/ais` | หน้า AIS (HTML) |
+| `GET` | `/acars` | หน้า ACARS (HTML) |
+| `GET` | `/noaa` | หน้า NOAA (HTML) |
+| `GET` | `/iss` | หน้า ISS (HTML) |
+| `GET` | `/spectrum` | หน้า Spectrum (HTML) |
+| `GET` | `/api/device` | ข้อมูลอุปกรณ์ RTL-SDR |
+| `GET` | `/api/state` | สถานะระบบทั้งหมด |
+| `GET` | `/api/aircraft` | รายการเครื่องบิน |
+| `GET` | `/api/ais/ships` | รายการเรือ |
+| `GET` | `/api/acars/messages` | ข้อความ ACARS |
+| `GET` | `/api/noaa/passes` | เวลาดาวเทียม NOAA ผ่าน |
+| `GET` | `/api/iss/passes` | เวลาดาวเทียม ISS ผ่าน |
+| `POST` | `/api/telegram/test` | ทดสอบส่ง Telegram |
+| `POST` | `/api/ads-b/start` | เริ่มรับสัญญาณ ADS-B |
+| `POST` | `/api/ads-b/stop` | หยุดรับสัญญาณ |
+| `POST` | `/api/noaa/capture` | เริ่มรับสัญญาณดาวเทียม |
+| `POST` | `/api/spectrum/start` | เริ่ม Spectrum Analyzer |
+| `POST` | `/api/spectrum/stop` | หยุด Spectrum Analyzer |
 
 ---
 
-## 🎨 เทคโนโลยี ที ่ใช ้
+## 🎨 เทคโนโลยีที่ใช้
 
 | Component | Technology |
 |-----------|------------|
@@ -336,22 +336,22 @@ TELEGRAM_CHAT_ID = "your_chat_id"
 
 ## 🔔 Telegram Notifications
 
-ระบบส่ งการแจ ้งเตื อนผ่ าน Telegram Bot:
+ระบบส่งการแจ้งเตือนผ่าน Telegram Bot:
 
-### 📨 ประเภทการแจ ้งเตื อน
+### 📨 ประเภทการแจ้งเตือน
 
-| ประเภท | เวลาส่ ง | ข้ อมู ล |
+| ประเภท | เวลาส่ง | ข้อมูล |
 |--------|---------|--------|
-| 🚀 **Startup** | เมื ่อระบบเริ ่ ม | เซิร ์ฟเวอร ์ IP, บริ การที ่เปิ ด |
-| ⏰ **ISS Reminder** | ล่ วงหน ้า 10 นาที | เวลาขึ ้น, มุมเงย, ทิศทาง |
-| 🛰️ **ISS Alert** | ก่ อน ISS ขึ ้น 2 นาที | ข้ อมู ลการผ่ าน, คำแนะนำ |
-| 🚢 **AIS Alert** | เรื อเข ้าท่ า < 10 กม. | ชื ่อเรื อ, ปลายทาง, ระยะทาง |
-| 📻 **ACARS Alert** | เมื ่อได ้รั บข้ อความ | เครื่ องบิ น, ประเภทข้ อความ |
-| ✈️ **ADS-B Alert** | เมื ่อพบเครื่ องบิ นพิ เศษ | เที ่ยวบิ น, เส้ นทาง |
+| 🚀 **Startup** | เมื่อระบบเริ่ม | เซิร์ฟเวอร์ IP, บริการที่เปิด |
+| ⏰ **ISS Reminder** | ล่วงหน้า 10 นาที | เวลาขึ้น, มุมเงย, ทิศทาง |
+| 🛰️ **ISS Alert** | ก่อน ISS ขึ้น 2 นาที | ข้อมูลการผ่าน, คำแนะนำ |
+| 🚢 **AIS Alert** | เรือเข้าท่า < 10 กม. | ชื่อเรือ, ปลายทาง, ระยะทาง |
+| 📻 **ACARS Alert** | เมื่อได้รับข้อความ | เครื่องบิน, ประเภทข้อความ |
+| ✈️ **ADS-B Alert** | เมื่อพบเครื่องบินพิเศษ | เที่ยวบิน, เส้นทาง |
 
-### ⚙️ การตั้ งค่ า
+### ⚙️ การตั้งค่า
 
-แก้ ไข `backend/telegram_notify.py`:
+แก้ไข `backend/telegram_notify.py`:
 ```python
 TELEGRAM_BOT_TOKEN = "your_bot_token"
 TELEGRAM_CHAT_ID = "your_chat_id"
@@ -361,14 +361,14 @@ TELEGRAM_CHAT_ID = "your_chat_id"
 
 ## 📄 License
 
-MIT License - พั ฒนาโดย แพรวา (Praewa) - AI Assistant
+MIT License - พัฒนาโดย แพรวา (Praewa) - AI Assistant
 
 ---
 
-## 🙏 ขอบคุ ณ
+## 🙏 ขอบคุณ
 
-- [RTL-SDR.com](https://www.rtl-sdr.com/) - ข้ อมู ลและไดรเวอร ์
-- [OpenStreetMap](https://www.openstreetmap.org/) - แผนที ่
+- [RTL-SDR.com](https://www.rtl-sdr.com/) - ข้อมูลและไดรเวอร์
+- [OpenStreetMap](https://www.openstreetmap.org/) - แผนที่
 - [Leaflet.js](https://leafletjs.com/) - Map Library
 - [Tailwind CSS](https://tailwindcss.com/) - CSS Framework
 
